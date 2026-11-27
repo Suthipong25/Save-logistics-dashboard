@@ -1,0 +1,1 @@
+﻿-- Clean seed data for SAVE LOGISTICS (THAILAND) CO., LTD.

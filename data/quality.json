@@ -1,0 +1,29 @@
+﻿{
+    "totalJobs":  0,
+    "dateFailures":  {
+
+                     },
+    "containerBuckets":  {
+
+                         },
+    "transportRows":  0,
+    "byService":  {
+
+                  },
+    "rejectedRows":  0,
+    "byStatus":  {
+
+                 },
+    "byStatusDetail":  {
+
+                       },
+    "missing":  {
+
+                },
+    "statusRawVariants":  [
+
+                          ],
+    "duplicateJobNumbers":  {
+
+                            }
+}

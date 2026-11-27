@@ -1,0 +1,21 @@
+﻿{
+    "summary":  {
+                    "totalAlerts":  0,
+                    "crossSheetDupsCount":  0,
+                    "dateSwapsCount":  0,
+                    "unlinkedTransportCount":  0,
+                    "hiddenSheetsCount":  0
+                },
+    "unlinkedTransport":  [
+
+                          ],
+    "dateSwaps":  [
+
+                  ],
+    "crossSheetDuplicates":  [
+
+                             ],
+    "hiddenSheets":  [
+
+                     ]
+}

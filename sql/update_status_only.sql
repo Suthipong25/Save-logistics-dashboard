@@ -1,0 +1,1 @@
+﻿-- Clean status update script for SAVE LOGISTICS (THAILAND) CO., LTD.
