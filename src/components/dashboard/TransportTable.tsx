@@ -63,7 +63,7 @@ export default function TransportTable({
   // ขนาดต่อหน้า (-1 หมายถึงแสดงทั้งหมด)
   const [transPageSize, setTransPageSize] = useState<number>(25);
   // ทิศทางการเรียงลำดับเที่ยวรถ ("desc" = ใหม่ไปเก่า ค่าเริ่มต้น | "asc" = เก่าไปใหม่)
-  const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
+  const [sortBy, setSortBy] = useState<"newest" | "oldest" | "customer_asc" | "delivery_desc" | "delivery_asc">("newest");
 
   /* ==========================================================================
    * 2. FILTERED TRANSPORT RECORDS (MEMOIZED)
@@ -111,18 +111,39 @@ export default function TransportTable({
       return true;
     });
 
-    const dir = sortDir === "asc" ? 1 : -1;
-    list.sort((a, b) => {
-      const pa = parseTripNo(a.transportNo || a.tripNo);
-      const pb = parseTripNo(b.transportNo || b.tripNo);
-      if (pa.year !== pb.year) return (pa.year - pb.year) * dir;
-      if (pa.month !== pb.month) return (pa.month - pb.month) * dir;
-      if (pa.seq !== pb.seq) return (pa.seq - pb.seq) * dir;
-      return pa.raw.localeCompare(pb.raw) * dir;
-    });
+    if (sortBy === "customer_asc") {
+      list.sort((a, b) => {
+        const ca = (a.customer || "").trim();
+        const cb = (b.customer || "").trim();
+        if (!ca && !cb) return 0;
+        if (!ca) return 1;
+        if (!cb) return -1;
+        return ca.localeCompare(cb, "th");
+      });
+    } else if (sortBy === "delivery_desc" || sortBy === "delivery_asc") {
+      const dDir = sortBy === "delivery_asc" ? 1 : -1;
+      list.sort((a, b) => {
+        const da = a.deliverDate || "";
+        const db = b.deliverDate || "";
+        if (!da && !db) return 0;
+        if (!da) return 1;
+        if (!db) return -1;
+        return da.localeCompare(db) * dDir;
+      });
+    } else {
+      const dir = sortBy === "oldest" ? 1 : -1;
+      list.sort((a, b) => {
+        const pa = parseTripNo(a.transportNo || a.tripNo);
+        const pb = parseTripNo(b.transportNo || b.tripNo);
+        if (pa.year !== pb.year) return (pa.year - pb.year) * dir;
+        if (pa.month !== pb.month) return (pa.month - pb.month) * dir;
+        if (pa.seq !== pb.seq) return (pa.seq - pb.seq) * dir;
+        return pa.raw.localeCompare(pb.raw) * dir;
+      });
+    }
 
     return list;
-  }, [transport, transBucket, transQ, sortDir]);
+  }, [transport, transBucket, transQ, sortBy]);
 
   // คำนวณจำนวนหน้าทั้งหมด
   const transTotalPages =
@@ -217,10 +238,43 @@ export default function TransportTable({
           </div>
         </div>
 
-        {/* สรุปจำนวนรายการที่พบ */}
-        <span className="text-xs font-medium text-slate-500 whitespace-nowrap">
-          พบ <strong className="text-slate-900 num font-bold">{fmtNum(filteredTransport.length)}</strong> เที่ยวรถ
-        </span>
+        {/* Dropdown เรียงลำดับ + ปุ่มล้างตัวกรอง + สรุปจำนวน */}
+        <div className="flex flex-wrap items-center gap-2.5">
+          <label className="inline-flex items-center gap-1.5 text-xs font-medium text-[#44403c]">
+            <span>เรียงตาม:</span>
+            <select
+              value={sortBy}
+              onChange={(e) => {
+                setSortBy(e.target.value as "newest" | "oldest" | "customer_asc" | "delivery_desc" | "delivery_asc");
+                setTransPage(1);
+              }}
+              aria-label="เรียงลำดับเที่ยวรถ"
+              className="h-9 px-2.5 rounded-lg border border-[#d6d3d1] bg-white text-xs font-semibold text-[#1c1917] focus:border-[#ea580c] focus:ring-1 focus:ring-[#ea580c] outline-none cursor-pointer"
+            >
+              <option value="newest">ใหม่สุดก่อน (TS NO)</option>
+              <option value="oldest">เก่าสุดก่อน (TS NO)</option>
+              <option value="customer_asc">ชื่อลูกค้า (A-Z / ก-ฮ)</option>
+              <option value="delivery_desc">วันที่ส่งมอบล่าสุดก่อน</option>
+              <option value="delivery_asc">วันที่ส่งมอบเก่าสุดก่อน</option>
+            </select>
+          </label>
+          {(transQ || transBucket !== "all") && (
+            <button
+              type="button"
+              onClick={() => {
+                setTransQ("");
+                setTransBucket("all");
+                setTransPage(1);
+              }}
+              className="inline-flex items-center gap-1 h-9 px-2.5 rounded-lg border border-[#fed7aa] bg-[#fff7ed] hover:bg-[#ffedd5] text-xs font-semibold text-[#9a3412] cursor-pointer transition-colors"
+            >
+              <span>ล้างตัวกรอง</span>
+            </button>
+          )}
+          <span className="text-xs font-medium text-[#44403c] whitespace-nowrap">
+            พบ <strong className="text-[#1c1917] num font-bold">{fmtNum(filteredTransport.length)}</strong> เที่ยวรถ
+          </span>
+        </div>
       </div>
 
       {/* --------------------------------------------------------------------
@@ -229,43 +283,43 @@ export default function TransportTable({
       <div className="overflow-x-auto">
         <table className="w-full text-left border-collapse min-w-[1080px]">
           <thead>
-            <tr className="bg-[#f0f4f8] border-b border-slate-200 text-[11px] font-semibold uppercase tracking-wider text-slate-600">
-              <th className="py-3 px-4">
+            <tr className="bg-[#f4f2ee] border-b border-[#e7e5e4] text-xs font-bold text-[#1c1917]">
+              <th className="py-3.5 px-4">
                 <button
                   type="button"
                   onClick={() => {
-                    setSortDir((d) => (d === "asc" ? "desc" : "asc"));
+                    setSortBy((s) => (s === "oldest" ? "newest" : "oldest"));
                     setTransPage(1);
                   }}
                   title={
-                    sortDir === "desc"
-                      ? "กำลังเรียง: ใหม่ไปเก่า (คลิกเพื่อเรียงเก่าไปใหม่)"
-                      : "กำลังเรียง: เก่าไปใหม่ (คลิกเพื่อเรียงใหม่ไปเก่า)"
+                    sortBy === "oldest"
+                      ? "กำลังเรียง: เก่าไปใหม่ (คลิกเพื่อเรียงใหม่ไปเก่า)"
+                      : "กำลังเรียง: ใหม่ไปเก่า (คลิกเพื่อเรียงเก่าไปใหม่)"
                   }
-                  className="inline-flex items-center gap-1.5 uppercase tracking-wider text-slate-700 hover:text-[#1c1917] cursor-pointer select-none"
+                  className="inline-flex items-center gap-1.5 text-[#1c1917] hover:text-[#ea580c] cursor-pointer select-none"
                 >
                   <span>รหัสเที่ยวรถ (TS NO)</span>
-                  {sortDir === "asc" ? (
-                    <ArrowUp className="w-3.5 h-3.5 text-[#0284c7]" />
+                  {sortBy === "oldest" ? (
+                    <ArrowUp className="w-3.5 h-3.5 text-[#ea580c]" />
                   ) : (
-                    <ArrowDown className="w-3.5 h-3.5 text-[#0284c7]" />
+                    <ArrowDown className="w-3.5 h-3.5 text-[#ea580c]" />
                   )}
                 </button>
               </th>
-              <th className="py-3 px-3">Job No ที่ผูก</th>
-              <th className="py-3 px-4">ลูกค้า & เส้นทาง (Customer & Route)</th>
-              <th className="py-3 px-3">ประเภทตู้ / รถ</th>
-              <th className="py-3 px-3">ผู้ให้บริการ / คนขับ / ทะเบียน</th>
-              <th className="py-3 px-3">สถานะ</th>
-              <th className="py-3 px-3">วันที่ส่งมอบ (Delivery)</th>
-              <th className="py-3 px-4">POD / สถานะเอกสาร</th>
+              <th className="py-3.5 px-3">Job No ที่ผูก</th>
+              <th className="py-3.5 px-4">ลูกค้า &amp; เส้นทาง</th>
+              <th className="py-3.5 px-3">ประเภทตู้ / รถ</th>
+              <th className="py-3.5 px-3">ผู้ให้บริการ / คนขับ / ทะเบียน</th>
+              <th className="py-3.5 px-3">สถานะ</th>
+              <th className="py-3.5 px-3">วันที่ส่งมอบ</th>
+              <th className="py-3.5 px-4">POD / เอกสาร</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100 text-[13px] tabular-nums">
+          <tbody className="divide-y divide-[#e7e5e4] text-[13px] tabular-nums">
             {pagedTransport.map((r, idx) => (
               <tr
                 key={`${r.transportNo || r.tripNo}-${idx}`}
-                className="hover:bg-slate-50/70 transition-colors"
+                className="hover:bg-[#fff7ed]/45 transition-colors"
               >
                 {/* รหัสเที่ยวรถ */}
                 <td className="py-3 px-4 font-mono font-bold text-[#1c1917] whitespace-nowrap">
@@ -279,7 +333,7 @@ export default function TransportTable({
                       type="button"
                       onClick={() => onSelectJobNo(r.jobNo!)}
                       aria-label={`เปิดดูรายละเอียดงาน ${r.jobNo}`}
-                      className="px-2.5 py-0.5 rounded-md border border-sky-200 bg-sky-50 hover:bg-[#1c1917] hover:text-white text-[#1c1917] font-mono text-xs font-semibold transition-[background-color,color] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1c1917] cursor-pointer"
+                      className="px-2.5 py-0.5 rounded-md border border-[#fed7aa] bg-[#fff7ed] hover:bg-[#ea580c] hover:border-[#ea580c] hover:text-white text-[#9a3412] font-mono text-xs font-semibold transition-[background-color,border-color,color] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ea580c] cursor-pointer"
                     >
                       {r.jobNo}
                     </button>

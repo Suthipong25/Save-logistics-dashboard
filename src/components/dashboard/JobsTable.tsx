@@ -222,8 +222,8 @@ export default function JobsTable({
   const [customsFilter, setCustomsFilter] = useState<string>(initialCustomsFilter);
   // เฉพาะงานที่เลยกำหนด ETD หรือไม่
   const [overdueOnly, setOverdueOnly] = useState(initialOverdueOnly);
-  // ทิศทางการเรียงลำดับเดือนและเลขลำดับงาน ("desc" = ใหม่ไปเก่า ค่าเริ่มต้น | "asc" = เก่าไปใหม่)
-  const [jobSortDir, setJobSortDir] = useState<"asc" | "desc">("desc");
+  // การเรียงลำดับข้อมูลในตาราง (ค่าเริ่มต้น: ใหม่สุดก่อน)
+  const [sortBy, setSortBy] = useState<"newest" | "oldest" | "customer_asc" | "etd_asc" | "etd_desc">("newest");
   // หน้าปัจจุบัน
   const [pageNum, setPageNum] = useState(1);
   const pageSize = 25;
@@ -398,25 +398,42 @@ export default function JobsTable({
       );
     }
 
-    // 2.7 เรียงลำดับตามโครงสร้างรหัสงาน (Job No):
-    //     1) หมวดงาน: SHAI -> SHSE -> SHSI -> SHAE
-    //     2) ปี ค.ศ. (เช่น 26)
-    //     3) เดือน 01 -> 12
-    //     4) ลำดับงานของเดือนนั้น 0001 -> 9999 (สลับ asc/desc ได้ที่หัวตาราง)
-    const dir = jobSortDir === "asc" ? 1 : -1;
-    list.sort((a, b) => {
-      const pa = parseJobNo(a.jobNo);
-      const pb = parseJobNo(b.jobNo);
-      if (pa.prefixRank !== pb.prefixRank) return pa.prefixRank - pb.prefixRank;
-      if (pa.year !== pb.year) return (pa.year - pb.year) * dir;
-      if (pa.month !== pb.month) return (pa.month - pb.month) * dir;
-      if (pa.seq !== pb.seq) return (pa.seq - pb.seq) * dir;
-      if (pa.prefix !== pb.prefix) return pb.prefix.localeCompare(pa.prefix);
-      return String(b.jobNo || "").localeCompare(String(a.jobNo || ""));
-    });
+    // 2.7 เรียงลำดับตามตัวเลือกที่ผู้ใช้เลือก (ค่าเริ่มต้น: ใหม่สุดก่อน)
+    if (sortBy === "customer_asc") {
+      list.sort((a, b) => {
+        const ca = (a.consignee || a.customer || "").trim();
+        const cb = (b.consignee || b.customer || "").trim();
+        if (!ca && !cb) return 0;
+        if (!ca) return 1;
+        if (!cb) return -1;
+        return ca.localeCompare(cb, "th");
+      });
+    } else if (sortBy === "etd_asc" || sortBy === "etd_desc") {
+      const etdDir = sortBy === "etd_asc" ? 1 : -1;
+      list.sort((a, b) => {
+        const da = a.etd || a.eta || "";
+        const db = b.etd || b.eta || "";
+        if (!da && !db) return 0;
+        if (!da) return 1;
+        if (!db) return -1;
+        return da.localeCompare(db) * etdDir;
+      });
+    } else {
+      const dir = sortBy === "oldest" ? 1 : -1;
+      list.sort((a, b) => {
+        const pa = parseJobNo(a.jobNo);
+        const pb = parseJobNo(b.jobNo);
+        if (pa.prefixRank !== pb.prefixRank) return pa.prefixRank - pb.prefixRank;
+        if (pa.year !== pb.year) return (pa.year - pb.year) * dir;
+        if (pa.month !== pb.month) return (pa.month - pb.month) * dir;
+        if (pa.seq !== pb.seq) return (pa.seq - pb.seq) * dir;
+        if (pa.prefix !== pb.prefix) return pb.prefix.localeCompare(pa.prefix);
+        return String(b.jobNo || "").localeCompare(String(a.jobNo || ""));
+      });
+    }
 
     return list;
-  }, [jobs, selectedMonths, serviceFilter, selectedCustomers, statusFilter, customsFilter, overdueOnly, q, jobSortDir]);
+  }, [jobs, selectedMonths, serviceFilter, selectedCustomers, statusFilter, customsFilter, overdueOnly, q, sortBy]);
 
   // คำนวณจำนวนหน้าทั้งหมด
   const totalPages = Math.max(1, Math.ceil(filteredJobs.length / pageSize));
@@ -723,26 +740,8 @@ export default function JobsTable({
           </div>
         )}
 
-        {/* ดรอปดาวน์กรองสถานะ */}
-        <select
-          value={statusFilter}
-          onChange={(e) => {
-            setStatusFilter(e.target.value);
-            setPageNum(1);
-          }}
-          aria-label="กรองตามสถานะ"
-          className="h-9 px-3 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-800 focus:border-[#ea580c] focus:ring-1 focus:ring-[#ea580c] outline-none"
-        >
-          <option value="all">ทุกสถานะ (All)</option>
-          <option value="Booking">Job Booking Request</option>
-          <option value="Control">Job Control</option>
-          <option value="Waiting">Job Waiting</option>
-          <option value="Completed">Job Complete</option>
-          <option value="Cancelled">Job Cancelled</option>
-        </select>
-
         {/* ตัวเลือกเฉพาะงานเกินกำหนด ETD */}
-        <label className="inline-flex items-center gap-2 h-9 px-3 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700 cursor-pointer select-none hover:bg-slate-50 transition-colors">
+        <label className="inline-flex items-center gap-2 h-9 px-3 rounded-lg border border-[#d6d3d1] bg-white text-xs font-medium text-[#1c1917] cursor-pointer select-none hover:bg-[#f8f7f5] transition-colors">
           <input
             type="checkbox"
             checked={overdueOnly}
@@ -755,20 +754,59 @@ export default function JobsTable({
           <span>เฉพาะเกินกำหนด</span>
         </label>
 
-        {/* จำนวนงานที่พบ */}
-        <span className="ml-auto text-xs font-medium text-slate-500">
-          พบ <strong className="text-slate-900 num font-bold">{fmtNum(filteredJobs.length)}</strong> งาน
-        </span>
+        {(q || serviceFilter !== "all" || statusFilter !== "all" || selectedMonths.length > 0 || overdueOnly || selectedCustomers.length > 0) && (
+          <button
+            type="button"
+            onClick={() => {
+              setQ("");
+              setServiceFilter("all");
+              setStatusFilter("all");
+              setSelectedMonths([]);
+              setMonthFilter("all");
+              setOverdueOnly(false);
+              setSelectedCustomers([]);
+              setPageNum(1);
+            }}
+            className="inline-flex items-center gap-1 h-9 px-3 rounded-lg border border-[#fed7aa] bg-[#fff7ed] hover:bg-[#ffedd5] text-xs font-semibold text-[#9a3412] cursor-pointer transition-colors"
+          >
+            <X className="w-3.5 h-3.5" />
+            <span>ล้างตัวกรอง</span>
+          </button>
+        )}
+
+        {/* Dropdown เรียงลำดับ + จำนวนงานที่พบ */}
+        <div className="ml-auto flex flex-wrap items-center gap-3">
+          <label className="inline-flex items-center gap-1.5 text-xs font-medium text-[#44403c]">
+            <span>เรียงตาม:</span>
+            <select
+              value={sortBy}
+              onChange={(e) => {
+                setSortBy(e.target.value as "newest" | "oldest" | "customer_asc" | "etd_asc" | "etd_desc");
+                setPageNum(1);
+              }}
+              aria-label="เรียงลำดับรายการชิปเมนท์"
+              className="h-9 px-2.5 rounded-lg border border-[#d6d3d1] bg-white text-xs font-semibold text-[#1c1917] focus:border-[#ea580c] focus:ring-1 focus:ring-[#ea580c] outline-none cursor-pointer"
+            >
+              <option value="newest">ใหม่สุดก่อน (Job No)</option>
+              <option value="oldest">เก่าสุดก่อน (Job No)</option>
+              <option value="customer_asc">ชื่อลูกค้า (A-Z / ก-ฮ)</option>
+              <option value="etd_asc">ETD ใกล้สุดก่อน</option>
+              <option value="etd_desc">ETD ล่าสุดก่อน</option>
+            </select>
+          </label>
+          <span className="text-xs font-medium text-[#44403c]">
+            พบ <strong className="text-[#1c1917] num font-bold">{fmtNum(filteredJobs.length)}</strong> งาน
+          </span>
+        </div>
       </div>
 
       {/* --------------------------------------------------------------------
        * FWD SYSTEM STATUS FILTER BAR: ตัวกรองด่วนตามสถานะ FWD System
-       * Flow: Job Booking Request > Job Control > Job Waiting > Job Complete
        * -------------------------------------------------------------------- */}
-      <div className="px-4 py-2.5 bg-[#f8fafc] border-b border-[#e7e5e4] flex flex-wrap items-center gap-2 text-xs">
-        <span className="font-semibold text-[#9a3412] flex items-center gap-1.5 mr-1 select-none">
-          <Layers className="w-3.5 h-3.5 text-[#9a3412]" />
-          <span>สถานะ FWD System:</span>
+      <div className="px-4 py-2.5 bg-[#f8f7f5] border-b border-[#e7e5e4] flex flex-wrap items-center gap-2 text-xs">
+        <span className="font-semibold text-[#44403c] flex items-center gap-1.5 mr-1 select-none">
+          <Layers className="w-3.5 h-3.5 text-[#ea580c]" />
+          <span>สถานะ:</span>
         </span>
 
         {/* ปุ่ม ทั้งหมด */}
@@ -777,10 +815,10 @@ export default function JobsTable({
             setStatusFilter("all");
             setPageNum(1);
           }}
-          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border transition-[background-color,border-color,color,box-shadow] duration-150 ease-out text-xs font-medium cursor-pointer ${
+          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border transition-[background-color,border-color,color,box-shadow] duration-150 ease-out text-xs font-medium cursor-pointer ${
             statusFilter === "all"
               ? "bg-[#1c1917] border-[#1c1917] text-white shadow-sm font-semibold"
-              : "bg-white border-[#e7e5e4] text-[#44403c] hover:bg-slate-100 hover:text-[#1c1917]"
+              : "bg-white border-[#d6d3d1] text-[#44403c] hover:bg-[#f4f2ee] hover:text-[#1c1917]"
           }`}
         >
           <span>ทั้งหมด</span>
@@ -788,60 +826,51 @@ export default function JobsTable({
             className={`px-1.5 py-0.2 text-[11px] rounded-full font-mono font-semibold ${
               statusFilter === "all"
                 ? "bg-white/20 text-white"
-                : "bg-slate-100 text-[#44403c]"
+                : "bg-[#f4f2ee] text-[#44403c]"
             }`}
           >
             {fmtNum(fwdCounts.all)}
           </span>
         </button>
 
-        {FWD_STATUS_STEPS.map((step, idx) => {
+        {FWD_STATUS_STEPS.map((step) => {
           const isActive = statusFilter === step.code;
           const count = fwdCounts[step.code] || 0;
           return (
-            <React.Fragment key={step.code}>
-              {idx > 0 && idx < 4 && (
-                <span className="text-[#57534e] font-bold select-none text-xs hidden sm:inline px-0.5">
-                  &gt;
-                </span>
-              )}
-              {idx === 4 && (
-                <span className="text-[#cbd5e1] select-none mx-1 hidden sm:inline">|</span>
-              )}
-              <button
-                onClick={() => {
-                  setStatusFilter(isActive ? "all" : step.code);
-                  setPageNum(1);
-                }}
-                title={`${step.desc} (คลิกเพื่อกรอง / คลิกซ้ำเพื่อยกเลิก)`}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border transition-[background-color,border-color,color,box-shadow] duration-150 ease-out text-xs font-medium cursor-pointer ${
-                  isActive
-                    ? `${step.activeBg} shadow-sm font-semibold`
-                    : `bg-white ${step.inactiveBorder}`
+            <button
+              key={step.code}
+              onClick={() => {
+                setStatusFilter(isActive ? "all" : step.code);
+                setPageNum(1);
+              }}
+              title={`${step.desc} (คลิกเพื่อกรอง / คลิกซ้ำเพื่อยกเลิก)`}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border transition-[background-color,border-color,color,box-shadow] duration-150 ease-out text-xs font-medium cursor-pointer ${
+                isActive
+                  ? `${step.activeBg} shadow-sm font-semibold`
+                  : `bg-white ${step.inactiveBorder}`
+              }`}
+            >
+              <span
+                className={`w-2 h-2 rounded-full ${
+                  isActive ? "bg-white" : step.dotColor
+                }`}
+              />
+              <span>{step.name}</span>
+              <span
+                className={`px-1.5 py-0.2 text-[11px] rounded-full font-mono font-semibold ${
+                  isActive ? "bg-white/25 text-white" : step.badgeInactive
                 }`}
               >
-                <span
-                  className={`w-2 h-2 rounded-full ${
-                    isActive ? "bg-white" : step.dotColor
-                  }`}
-                />
-                <span>{step.name}</span>
-                <span
-                  className={`px-1.5 py-0.2 text-[11px] rounded-full font-mono font-semibold ${
-                    isActive ? "bg-white/25 text-white" : step.badgeInactive
-                  }`}
-                >
-                  {fmtNum(count)}
-                </span>
-              </button>
-            </React.Fragment>
+                {fmtNum(count)}
+              </span>
+            </button>
           );
         })}
 
         {/* แสดงคำอธิบายของสถานะที่เลือกอยู่ */}
         {statusFilter !== "all" && (
-          <span className="ml-auto text-[11.5px] text-[#9a3412] font-medium bg-[#eaf4fc] px-2.5 py-1 rounded-md border border-[#9a3412]/15 hidden md:inline-flex items-center gap-1.5">
-            <span className="w-1.5 h-1.5 rounded-full bg-[#9a3412]" />
+          <span className="ml-auto text-[11.5px] text-[#9a3412] font-medium bg-[#fff7ed] px-2.5 py-1 rounded-md border border-[#fed7aa] hidden md:inline-flex items-center gap-1.5">
+            <span className="w-1.5 h-1.5 rounded-full bg-[#ea580c]" />
             {statusFilter === "Booking" && "Job Booking Request: คำขอเปิดงาน / จองระวางเรือ-เครื่องบิน"}
             {statusFilter === "Control" && "Job Control: อยู่ระหว่างควบคุมและดำเนินงานขนส่ง"}
             {statusFilter === "Waiting" && "Job Waiting: รอเอกสาร / รอตรวจสอบ / รอปล่อยสินค้า"}
@@ -857,40 +886,40 @@ export default function JobsTable({
       <div className="overflow-x-auto">
         <table className="w-full text-left border-collapse min-w-[980px]">
           <thead>
-            <tr className="bg-[#f0f4f8] border-b border-slate-200 text-[11px] font-semibold uppercase tracking-wider text-slate-600 whitespace-nowrap">
-              <th className="py-3 px-4">
+            <tr className="bg-[#f4f2ee] border-b border-[#e7e5e4] text-xs font-bold text-[#1c1917] whitespace-nowrap">
+              <th className="py-3.5 px-4">
                 <button
                   type="button"
                   onClick={() => {
-                    setJobSortDir((d) => (d === "asc" ? "desc" : "asc"));
+                    setSortBy((s) => (s === "oldest" ? "newest" : "oldest"));
                     setPageNum(1);
                   }}
                   title={
-                    jobSortDir === "asc"
-                      ? "กำลังเรียง: เดือน 01→12 และลำดับงาน 0001→9999 (คลิกเพื่อเรียงจากล่าสุดลงมา)"
-                      : "กำลังเรียง: เดือน 12→01 และลำดับงานล่าสุด→0001 (คลิกเพื่อเรียงจาก 0001 ขึ้นไป)"
+                    sortBy === "oldest"
+                      ? "กำลังเรียง: เก่าไปใหม่ (คลิกเพื่อเรียงใหม่ไปเก่า)"
+                      : "กำลังเรียง: ใหม่ไปเก่า (คลิกเพื่อเรียงเก่าไปใหม่)"
                   }
-                  className="inline-flex items-center gap-1.5 uppercase tracking-wider text-slate-700 hover:text-[#9a3412] cursor-pointer select-none"
+                  className="inline-flex items-center gap-1.5 text-[#1c1917] hover:text-[#ea580c] cursor-pointer select-none"
                 >
                   <span>Job No</span>
-                  {jobSortDir === "asc" ? (
-                    <ArrowUp className="w-3.5 h-3.5 text-[#0284c7]" />
+                  {sortBy === "oldest" ? (
+                    <ArrowUp className="w-3.5 h-3.5 text-[#ea580c]" />
                   ) : (
-                    <ArrowDown className="w-3.5 h-3.5 text-[#0284c7]" />
+                    <ArrowDown className="w-3.5 h-3.5 text-[#ea580c]" />
                   )}
                 </button>
               </th>
-              <th className="py-3 px-3">บริการ</th>
-              <th className="py-3 px-4">
-                <span>ผู้นำเข้า / ส่งออก (Importer / Customer)</span>
+              <th className="py-3.5 px-3">บริการ</th>
+              <th className="py-3.5 px-4">
+                <span>ผู้นำเข้า / ส่งออก</span>
               </th>
-              <th className="py-3 px-3">สถานะ</th>
-              <th className="py-3 px-3">B/L No. (MBL / HBL)</th>
-              <th className="py-3 px-3">Invoice No</th>
-              <th className="py-3 px-3">ETD / ETA</th>
-              <th className="py-3 px-3">สายเรือ / ตู้ / เส้นทาง</th>
-              <th className="py-3 px-3">CS</th>
-              <th className="py-3 px-3 min-w-[200px]">Update Status</th>
+              <th className="py-3.5 px-3">สถานะ</th>
+              <th className="py-3.5 px-3">B/L (MBL / HBL)</th>
+              <th className="py-3.5 px-3">Invoice No</th>
+              <th className="py-3.5 px-3">ETD / ETA</th>
+              <th className="py-3.5 px-3">สายเรือ / ตู้ / เส้นทาง</th>
+              <th className="py-3.5 px-3">CS</th>
+              <th className="py-3.5 px-3 min-w-[200px]">อัปเดตล่าสุด</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100 text-[13px] tabular-nums">
