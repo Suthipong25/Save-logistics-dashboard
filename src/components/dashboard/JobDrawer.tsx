@@ -212,24 +212,24 @@ export default function JobDrawer({
           setEditing(false);
         }
       }}
-      className="fixed inset-0 z-50 flex justify-end bg-[#241c15]/40 backdrop-blur-[2px] animate-backdrop-in"
+      className="fixed inset-0 z-50 flex justify-end bg-[#1c1917]/40 backdrop-blur-[2px] animate-backdrop-in"
     >
       <aside
         role="dialog"
         aria-modal="true"
         aria-labelledby="drawerJobTitle"
-        className="w-full max-w-[560px] bg-white h-full flex flex-col shadow-2xl border-l border-[#dfd5c8] animate-slide-in-right will-change-transform"
+        className="w-full max-w-[560px] bg-white h-full flex flex-col shadow-2xl border-l border-[#e7e5e4] animate-slide-in-right will-change-transform"
       >
         {/* Drawer Header */}
-        <div className="px-6 py-5 border-b border-[#dfd5c8] flex items-start justify-between gap-4 bg-[#faf7f2]">
+        <div className="px-6 py-5 border-b border-[#e7e5e4] flex items-start justify-between gap-4 bg-[#f8f7f5]">
           <div>
             <h2
               id="drawerJobTitle"
-              className="text-[22px] font-bold font-mono text-[#923e00]"
+              className="text-[22px] font-bold font-mono text-[#9a3412]"
             >
               {selectedJob.jobNo}
             </h2>
-            <p className="text-[14px] font-medium text-[#1e1915] mt-0.5">
+            <p className="text-[14px] font-medium text-[#1c1917] mt-0.5">
               {selectedJob.customer || "ไม่ระบุชื่อลูกค้า"}
             </p>
           </div>
@@ -238,7 +238,7 @@ export default function JobDrawer({
               onClose();
               setEditing(false);
             }}
-            className="p-2 rounded-[6px] hover:bg-slate-200/70 text-[#4a4037]"
+            className="p-2 rounded-[6px] hover:bg-slate-200/70 text-[#44403c]"
             aria-label="ปิดหน้าต่างรายละเอียด"
           >
             <X className="w-5 h-5" />
@@ -264,10 +264,10 @@ export default function JobDrawer({
                   />
                   {statusMeta(selectedJob).label}
                 </span>
-                <span className="font-mono text-xs px-2.5 py-1 rounded border border-[#cfc3b4] bg-white font-semibold">
+                <span className="font-mono text-xs px-2.5 py-1 rounded border border-[#d6d3d1] bg-white font-semibold">
                   {serviceMeta(selectedJob.service).code}
                 </span>
-                <span className="font-mono text-xs px-2.5 py-1 rounded bg-[#eaf4fc] text-[#923e00]">
+                <span className="font-mono text-xs px-2.5 py-1 rounded bg-[#eaf4fc] text-[#9a3412]">
                   ชีต {selectedJob.service} · แถว {selectedJob.sourceRow}
                 </span>
               </div>
@@ -278,7 +278,7 @@ export default function JobDrawer({
                 return (
                   <div className="p-4 rounded-[8px] bg-slate-50 border border-slate-200 space-y-2.5 shadow-2xs">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex items-center gap-2 text-xs font-bold text-[#923e00] uppercase tracking-wider">
+                      <div className="flex items-center gap-2 text-xs font-bold text-[#9a3412] uppercase tracking-wider">
                         <span
                           className="w-2.5 h-2.5 rounded-full shrink-0"
                           style={{ backgroundColor: parsedUpd.meta.swatchHex }}
@@ -322,7 +322,7 @@ export default function JobDrawer({
                               setStatusTextDraft(parsedUpd.text);
                               setStatusColorDraft(parsedUpd.color);
                             }}
-                            className="text-xs text-[#e6760a] hover:text-[#cc6505] font-semibold inline-flex items-center gap-1 transition-colors px-2.5 py-1 rounded bg-white border border-[#e6760a]/30 shadow-2xs cursor-pointer"
+                            className="text-xs text-[#ea580c] hover:text-[#cc6505] font-semibold inline-flex items-center gap-1 transition-colors px-2.5 py-1 rounded bg-white border border-[#ea580c]/30 shadow-2xs cursor-pointer"
                             title="คลิกเพื่อแก้ไขข้อความและสีไฮไลท์"
                           >
                             <Edit3 className="w-3.5 h-3.5" />
@@ -338,11 +338,11 @@ export default function JobDrawer({
                         style={
                           parsedUpd.text
                             ? parsedUpd.meta.cellStyle
-                            : { backgroundColor: "#ffffff", color: "#574c43", borderColor: "#e2e8f0" }
+                            : { backgroundColor: "#ffffff", color: "#57534e", borderColor: "#e2e8f0" }
                         }
                       >
                         {parsedUpd.text || (
-                          <span className="text-[#574c43] italic text-xs font-normal">
+                          <span className="text-[#57534e] italic text-xs font-normal">
                             ยังไม่มีข้อมูลอัปเดตสถานะ (คลิก &quot;แก้ไขข้อความ&quot; ด้านบนเพื่อเพิ่มสถานะและเลือกสีไฮไลท์)
                           </span>
                         )}
@@ -394,7 +394,7 @@ export default function JobDrawer({
                           <button
                             type="button"
                             onClick={() => setInlineEditingStatus(false)}
-                            className="px-3 py-1.5 rounded-[6px] border border-[#cfc3b4] bg-white text-xs font-semibold text-[#4a4037] hover:bg-slate-50 cursor-pointer"
+                            className="px-3 py-1.5 rounded-[6px] border border-[#d6d3d1] bg-white text-xs font-semibold text-[#44403c] hover:bg-slate-50 cursor-pointer"
                           >
                             ยกเลิก
                           </button>
@@ -402,7 +402,7 @@ export default function JobDrawer({
                             type="button"
                             onClick={() => handleSaveStatusText()}
                             disabled={savingStatusText}
-                            className="px-4 py-1.5 rounded-[6px] bg-[#c25700] hover:bg-[#a34800] disabled:opacity-50 text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer"
+                            className="px-4 py-1.5 rounded-[6px] bg-[#ea580c] hover:bg-[#c2410c] disabled:opacity-50 text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer"
                           >
                             <Check className="w-3.5 h-3.5" />
                             <span>{savingStatusText ? "กำลังบันทึก..." : "บันทึกอัปเดตสถานะ"}</span>
@@ -415,9 +415,9 @@ export default function JobDrawer({
               })()}
 
               {/* 1. ข้อมูลเอกสารชิปเมนท์และ B/L */}
-              <div className="p-4 rounded-[8px] bg-[#f7f5ef] border border-[#dfd5c8] space-y-3">
-                <div className="flex items-center justify-between border-b border-[#dfd5c8] pb-2">
-                  <h3 className="text-[13.5px] font-bold text-[#241c15]">
+              <div className="p-4 rounded-[8px] bg-[#f7f5ef] border border-[#e7e5e4] space-y-3">
+                <div className="flex items-center justify-between border-b border-[#e7e5e4] pb-2">
+                  <h3 className="text-[13.5px] font-bold text-[#1c1917]">
                     ข้อมูลเอกสารชิปเมนท์และ B/L (Shipment &amp; Documents)
                   </h3>
                   <span
@@ -433,48 +433,48 @@ export default function JobDrawer({
 
                 <div className="grid grid-cols-2 gap-3 text-[13px]">
                   <div>
-                    <div className="text-xs text-[#4a4037]">B/L NO. (MBL / HBL)</div>
-                    <div className="font-mono font-bold text-[#923e00] mt-0.5">
+                    <div className="text-xs text-[#44403c]">B/L NO. (MBL / HBL)</div>
+                    <div className="font-mono font-bold text-[#1c1917] mt-0.5">
                       {selectedJob.mbl || selectedJob.bl || selectedJob.hbl || "—"}
                     </div>
                   </div>
                   <div>
-                    <div className="text-xs text-[#4a4037]">JOIN NO. / REF NO.</div>
-                    <div className="font-mono font-semibold text-[#1e1915] mt-0.5">
+                    <div className="text-xs text-[#44403c]">JOIN NO. / REF NO.</div>
+                    <div className="font-mono font-semibold text-[#1c1917] mt-0.5">
                       {selectedJob.joinNo || selectedJob.referenceNo || "—"}
                     </div>
                   </div>
                   <div className="col-span-2">
-                    <div className="text-xs text-[#4a4037]">
+                    <div className="text-xs text-[#44403c]">
                       ลูกค้า / ผู้นำเข้า-ส่งออก (Customer / Consignee)
                     </div>
-                    <div className="font-semibold text-[#1e1915] mt-0.5">
+                    <div className="font-semibold text-[#1c1917] mt-0.5">
                       {selectedJob.consignee || selectedJob.customer || "—"}
                     </div>
                   </div>
                   <div>
-                    <div className="text-xs text-[#4a4037]">Invoice No</div>
-                    <div className="font-mono font-semibold text-[#1e1915] mt-0.5 break-all">
+                    <div className="text-xs text-[#44403c]">Invoice No</div>
+                    <div className="font-mono font-semibold text-[#1c1917] mt-0.5 break-all">
                       {selectedJob.invoiceNo || "—"}
                     </div>
                   </div>
                   <div>
-                    <div className="text-xs text-[#4a4037]">ETD / ETA</div>
-                    <div className="font-mono font-semibold text-[#1e1915] mt-0.5">
+                    <div className="text-xs text-[#44403c]">ETD / ETA</div>
+                    <div className="font-mono font-semibold text-[#1c1917] mt-0.5">
                       {fmtDate(selectedJob.etd)} {selectedJob.eta ? `→ ${fmtDate(selectedJob.eta)}` : ""}
                     </div>
                   </div>
                   <div>
-                    <div className="text-xs text-[#4a4037]">ท่าเรือ / เส้นทาง (Port / Route)</div>
-                    <div className="font-mono text-[#1e1915] mt-0.5">
+                    <div className="text-xs text-[#44403c]">ท่าเรือ / เส้นทาง (Port / Route)</div>
+                    <div className="font-mono text-[#1c1917] mt-0.5">
                       {(selectedJob.pol || selectedJob.pod)
                         ? `${selectedJob.pol || ""}${selectedJob.pol && selectedJob.pod ? " → " : ""}${selectedJob.pod || ""}`
                         : selectedJob.placeOfDelivery || "—"}
                     </div>
                   </div>
                   {selectedJob.declarationNo && (
-                    <div className="col-span-2 pt-1 border-t border-[#dfd5c8]">
-                      <span className="text-xs text-[#4a4037]">เลขที่ใบขน: </span>
+                    <div className="col-span-2 pt-1 border-t border-[#e7e5e4]">
+                      <span className="text-xs text-[#44403c]">เลขที่ใบขน: </span>
                       <span className="font-mono font-semibold text-[#0d7a5f]">{selectedJob.declarationNo}</span>
                     </div>
                   )}
@@ -485,8 +485,8 @@ export default function JobDrawer({
                   selectedJob.o209 ||
                   selectedJob.o309 ||
                   selectedJob.o409) && (
-                  <div className="pt-2 border-t border-[#dfd5c8]">
-                    <div className="text-[11.5px] font-semibold text-[#4a4037] mb-1.5">
+                  <div className="pt-2 border-t border-[#e7e5e4]">
+                    <div className="text-[11.5px] font-semibold text-[#44403c] mb-1.5">
                       ลำดับเวลาสถานะกรมศุลกากร (0109 → 0209 → 0309 → 0409)
                     </div>
                     <div className="grid grid-cols-2 gap-2 font-mono text-[11.5px]">
@@ -501,7 +501,7 @@ export default function JobDrawer({
                           className={`px-2.5 py-1.5 rounded border ${
                             st.val
                               ? "bg-white border-[#0d7a5f]/30 text-[#0d7a5f] font-semibold"
-                              : "bg-slate-100 border-[#dfd5c8] text-[#574c43]"
+                              : "bg-slate-100 border-[#e7e5e4] text-[#57534e]"
                           }`}
                         >
                           {st.val || `${st.code} —`}
@@ -513,49 +513,49 @@ export default function JobDrawer({
               </div>
 
               {/* 2. รายละเอียดสินค้าและเส้นทาง Booking List */}
-              <div className="grid grid-cols-2 gap-3.5 p-4 rounded-[8px] bg-[#faf7f2] border border-[#dfd5c8] text-[13px]">
+              <div className="grid grid-cols-2 gap-3.5 p-4 rounded-[8px] bg-[#f8f7f5] border border-[#e7e5e4] text-[13px]">
                 <div>
-                  <div className="text-xs text-[#4a4037]">MBL / HBL</div>
-                  <div className="font-mono font-semibold text-[#1e1915] mt-0.5 break-all">
+                  <div className="text-xs text-[#44403c]">MBL / HBL</div>
+                  <div className="font-mono font-semibold text-[#1c1917] mt-0.5 break-all">
                     {selectedJob.mbl || "—"} / {selectedJob.hbl || "—"}
                   </div>
                 </div>
                 <div>
-                  <div className="text-xs text-[#4a4037]">CS ผู้รับผิดชอบ / ประเภทใบขน</div>
-                  <div className="font-mono font-semibold text-[#923e00] mt-0.5">
+                  <div className="text-xs text-[#44403c]">CS ผู้รับผิดชอบ / ประเภทใบขน</div>
+                  <div className="font-mono font-semibold text-[#1c1917] mt-0.5">
                     {selectedJob.csName || "—"} · {selectedJob.declarationType || "Normal"}
                   </div>
                 </div>
                 <div>
-                  <div className="text-xs text-[#4a4037]">ETD (วันเรือ/เครื่องออก)</div>
-                  <div className="num font-semibold text-[#1e1915] mt-0.5">
+                  <div className="text-xs text-[#44403c]">ETD (วันเรือ/เครื่องออก)</div>
+                  <div className="num font-semibold text-[#1c1917] mt-0.5">
                     {fmtDate(selectedJob.etd)}
                   </div>
                 </div>
                 <div>
-                  <div className="text-xs text-[#4a4037]">ETA / วันตรวจปล่อย (Clear Date)</div>
-                  <div className="num font-semibold text-[#1e1915] mt-0.5">
+                  <div className="text-xs text-[#44403c]">ETA / วันตรวจปล่อย (Clear Date)</div>
+                  <div className="num font-semibold text-[#1c1917] mt-0.5">
                     {fmtDate(selectedJob.eta)} (Clear: {fmtDate(selectedJob.clearDate)})
                   </div>
                 </div>
                 <div>
-                  <div className="text-xs text-[#4a4037]">ตู้คอนเทนเนอร์ / การขนส่ง</div>
-                  <div className="font-mono font-semibold text-[#1e1915] mt-0.5">
+                  <div className="text-xs text-[#44403c]">ตู้คอนเทนเนอร์ / การขนส่ง</div>
+                  <div className="font-mono font-semibold text-[#1c1917] mt-0.5">
                     {selectedJob.containerType || "—"} {selectedJob.shippingType ? `(${selectedJob.shippingType})` : ""}
                   </div>
                 </div>
                 <div>
-                  <div className="text-xs text-[#4a4037]">ท่า Depo / ปลายทาง (Delivery)</div>
-                  <div className="font-mono text-xs font-semibold text-[#1e1915] mt-0.5">
+                  <div className="text-xs text-[#44403c]">ท่า Depo / ปลายทาง (Delivery)</div>
+                  <div className="font-mono text-xs font-semibold text-[#1c1917] mt-0.5">
                     {selectedJob.depoPort || "—"} → {selectedJob.placeOfDelivery || "—"}
                   </div>
                 </div>
                 <div className="col-span-2">
-                  <div className="text-xs text-[#4a4037]">รายละเอียดสินค้า (Commodity &amp; น้ำหนัก/ปริมาตร)</div>
-                  <div className="font-medium text-[#1e1915] mt-0.5">
+                  <div className="text-xs text-[#44403c]">รายละเอียดสินค้า (Commodity &amp; น้ำหนัก/ปริมาตร)</div>
+                  <div className="font-medium text-[#1c1917] mt-0.5">
                     {selectedJob.commodity || "—"}{" "}
                     {(selectedJob.packages || selectedJob.grossWeight) && (
-                      <span className="font-mono text-xs text-[#4a4037]">
+                      <span className="font-mono text-xs text-[#44403c]">
                         ({selectedJob.packages || "—"} · G.W. {fmtNum(selectedJob.grossWeight)} kg · {selectedJob.cbm || 0} M3)
                       </span>
                     )}
@@ -570,16 +570,16 @@ export default function JobDrawer({
                     {selectedJob.service?.includes("AIR") ? (
                       <Plane className="w-4 h-4 text-sky-600 shrink-0" />
                     ) : (
-                      <Ship className="w-4 h-4 text-[#923e00] shrink-0" />
+                      <Ship className="w-4 h-4 text-[#9a3412] shrink-0" />
                     )}
-                    <h3 className="text-[13.5px] font-bold text-[#923e00]">
+                    <h3 className="text-[13.5px] font-bold text-[#9a3412]">
                       {selectedJob.service?.includes("AIR")
                         ? "ข้อมูลสายการบิน & เที่ยวบิน (Air Freight Details)"
                         : "ข้อมูลการเดินเรือ & สายเรือ (Ocean Carrier Details)"}
                     </h3>
                   </div>
                   {selectedJob.carrier && (
-                    <span className="px-2.5 py-0.5 rounded-full font-bold text-xs bg-[#923e00] text-white">
+                    <span className="px-2.5 py-0.5 rounded-full font-bold text-xs bg-[#9a3412] text-white">
                       {selectedJob.carrier}
                     </span>
                   )}
@@ -587,19 +587,19 @@ export default function JobDrawer({
 
                 <div className="grid grid-cols-2 gap-3 text-[13px]">
                   <div>
-                    <div className="text-xs text-[#4a4037]">
+                    <div className="text-xs text-[#44403c]">
                       {selectedJob.service?.includes("AIR") ? "สายการบิน (Airline)" : "สายเรือ (Carrier / Liner)"}
                     </div>
-                    <div className="font-semibold text-[#1e1915] mt-0.5">
+                    <div className="font-semibold text-[#1c1917] mt-0.5">
                       {selectedJob.carrier || "—"}
                     </div>
                   </div>
 
                   <div>
-                    <div className="text-xs text-[#4a4037]">
+                    <div className="text-xs text-[#44403c]">
                       {selectedJob.service?.includes("AIR") ? "เที่ยวบิน & เวลา (Flight & Time)" : "ชื่อเรือ (Vessel / Feeder)"}
                     </div>
-                    <div className="font-mono font-semibold text-[#923e00] mt-0.5">
+                    <div className="font-mono font-semibold text-[#1c1917] mt-0.5">
                       {selectedJob.service?.includes("AIR")
                         ? (selectedJob.flightNo ? `${selectedJob.flightNo}${selectedJob.flightTime ? ` (${selectedJob.flightTime})` : ''}` : "—")
                         : (selectedJob.vessel || selectedJob.feeder || "—")}
@@ -607,26 +607,26 @@ export default function JobDrawer({
                   </div>
 
                   <div>
-                    <div className="text-xs text-[#4a4037]">เลขบุ๊กกิ้งสายเรือ (Liner Booking No.)</div>
-                    <div className="font-mono font-semibold text-[#1e1915] mt-0.5 break-all">
+                    <div className="text-xs text-[#44403c]">เลขบุ๊กกิ้งสายเรือ (Liner Booking No.)</div>
+                    <div className="font-mono font-semibold text-[#1c1917] mt-0.5 break-all">
                       {selectedJob.linerBooking || "—"}
                     </div>
                   </div>
 
                   <div>
-                    <div className="text-xs text-[#4a4037]">วันเข้าโหลดตู้ (Loading Date)</div>
-                    <div className="font-mono font-semibold text-[#1e1915] mt-0.5">
+                    <div className="text-xs text-[#44403c]">วันเข้าโหลดตู้ (Loading Date)</div>
+                    <div className="font-mono font-semibold text-[#1c1917] mt-0.5">
                       {fmtDate(selectedJob.loadingDate)}
                     </div>
                   </div>
 
                   <div className="col-span-2 pt-2 border-t border-[#bcd7f5]/60">
-                    <div className="text-xs text-[#4a4037] mb-1">
+                    <div className="text-xs text-[#44403c] mb-1">
                       {selectedJob.service?.includes("AIR") ? "สนามบินต้นทาง → ปลายทาง" : "ท่าเรือต้นทาง (POL) → ท่าเรือปลายทาง (POD)"}
                     </div>
-                    <div className="flex items-center gap-2 font-mono text-[12.5px] font-semibold text-[#923e00] bg-white p-2.5 rounded border border-[#bcd7f5]">
+                    <div className="flex items-center gap-2 font-mono text-[12.5px] font-semibold text-[#9a3412] bg-white p-2.5 rounded border border-[#bcd7f5]">
                       <span className="truncate">{selectedJob.pol || "ต้นทาง (POL)"}</span>
-                      <span className="text-[#e6760a] font-bold">→</span>
+                      <span className="text-[#ea580c] font-bold">→</span>
                       <span className="truncate">{selectedJob.pod || selectedJob.placeOfDelivery || "ปลายทาง (POD)"}</span>
                     </div>
                   </div>
@@ -634,16 +634,16 @@ export default function JobDrawer({
                   {(selectedJob.terminal || selectedJob.shed || selectedJob.depoPort) && (
                     <div className="col-span-2 grid grid-cols-3 gap-2 pt-1 text-xs">
                       <div>
-                        <span className="text-[#4a4037]">ท่า Depo:</span>{" "}
-                        <span className="font-semibold text-[#1e1915]">{selectedJob.depoPort || "—"}</span>
+                        <span className="text-[#44403c]">ท่า Depo:</span>{" "}
+                        <span className="font-semibold text-[#1c1917]">{selectedJob.depoPort || "—"}</span>
                       </div>
                       <div>
-                        <span className="text-[#4a4037]">Terminal:</span>{" "}
-                        <span className="font-semibold text-[#1e1915]">{selectedJob.terminal || "—"}</span>
+                        <span className="text-[#44403c]">Terminal:</span>{" "}
+                        <span className="font-semibold text-[#1c1917]">{selectedJob.terminal || "—"}</span>
                       </div>
                       <div>
-                        <span className="text-[#4a4037]">Shed / โรงพัก:</span>{" "}
-                        <span className="font-semibold text-[#1e1915]">{selectedJob.shed || "—"}</span>
+                        <span className="text-[#44403c]">Shed / โรงพัก:</span>{" "}
+                        <span className="font-semibold text-[#1c1917]">{selectedJob.shed || "—"}</span>
                       </div>
                     </div>
                   )}
@@ -652,10 +652,10 @@ export default function JobDrawer({
 
               {/* 3. ไทม์ไลน์สถานะการดำเนินงาน (Shipment Milestones) */}
               <div>
-                <h3 className="text-[13px] font-bold uppercase tracking-wider text-[#4a4037] mb-3">
+                <h3 className="text-[13px] font-bold uppercase tracking-wider text-[#44403c] mb-3">
                   สถานะการดำเนินงาน (FWD Shipment Milestones)
                 </h3>
-                <div className="space-y-3 border-l-2 border-[#dfd5c8] ml-2.5 pl-4">
+                <div className="space-y-3 border-l-2 border-[#e7e5e4] ml-2.5 pl-4">
                   {[
                     {
                       done: true,
@@ -687,13 +687,13 @@ export default function JobDrawer({
                     <div key={step.name} className="relative">
                       <span
                         className={`w-3 h-3 rounded-full absolute -left-[23px] top-1.5 border-2 border-white ${
-                          step.done ? "bg-[#0d7a5f]" : "bg-[#e6760a]"
+                          step.done ? "bg-[#0d7a5f]" : "bg-[#ea580c]"
                         }`}
                       />
-                      <div className="text-[14px] font-semibold text-[#1e1915]">
+                      <div className="text-[14px] font-semibold text-[#1c1917]">
                         {step.name}
                       </div>
-                      <div className="text-[12.5px] font-mono text-[#4a4037]">
+                      <div className="text-[12.5px] font-mono text-[#44403c]">
                         {step.done
                           ? step.date
                             ? `${fmtDate(step.date)}`
@@ -712,8 +712,8 @@ export default function JobDrawer({
               onSubmit={handleSaveEdit}
               className="space-y-4"
             >
-              <div className="p-3.5 rounded-[6px] bg-[#fff4e6] border border-[#e6760a]/30 text-[13px] text-[#b45309] flex items-center gap-2.5">
-                <FileSpreadsheet className="w-5 h-5 text-[#e6760a] shrink-0" />
+              <div className="p-3.5 rounded-[6px] bg-[#fff7ed] border border-[#ea580c]/30 text-[13px] text-[#b45309] flex items-center gap-2.5">
+                <FileSpreadsheet className="w-5 h-5 text-[#ea580c] shrink-0" />
                 <span>
                   เมื่อกดบันทึก ระบบจะเขียนลง{" "}
                   <b>Excel บน OneDrive (แถว {selectedJob.sourceRow})</b>{" "}
@@ -722,7 +722,7 @@ export default function JobDrawer({
               </div>
 
               <div>
-                <div className="block text-[13px] font-semibold text-[#1e1915] mb-1">
+                <div className="block text-[13px] font-semibold text-[#1c1917] mb-1">
                   สถานะงาน (Job Status — เปลี่ยนเมื่ออัปเดตไฟล์เอกสารเท่านั้น)
                 </div>
                 <div className="w-full h-10 px-3 rounded-[6px] border border-slate-200 bg-slate-50 flex items-center justify-between text-[13.5px]">
@@ -734,7 +734,7 @@ export default function JobDrawer({
                     <i className={`w-2 h-2 rounded-full ${statusMeta(selectedJob).dot}`} />
                     {statusMeta(selectedJob).label}
                   </span>
-                  <span className="text-[11px] text-[#574c43]">
+                  <span className="text-[11px] text-[#57534e]">
                     อัปเดตอัตโนมัติตามไฟล์ Excel
                   </span>
                 </div>
@@ -742,7 +742,7 @@ export default function JobDrawer({
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label htmlFor="field-bl" className="block text-[12.5px] font-semibold text-[#4a4037] mb-1">
+                  <label htmlFor="field-bl" className="block text-[12.5px] font-semibold text-[#44403c] mb-1">
                     B/L No. (MBL)
                   </label>
                   <input
@@ -751,11 +751,11 @@ export default function JobDrawer({
                     name="bl"
                     defaultValue={selectedJob.mbl || selectedJob.bl || ""}
                     placeholder="เลข MBL / B/L"
-                    className="w-full h-10 px-3 rounded-[6px] border border-[#cfc3b4] font-mono text-[13.5px]"
+                    className="w-full h-10 px-3 rounded-[6px] border border-[#d6d3d1] font-mono text-[13.5px]"
                   />
                 </div>
                 <div>
-                  <label htmlFor="field-hbl" className="block text-[12.5px] font-semibold text-[#4a4037] mb-1">
+                  <label htmlFor="field-hbl" className="block text-[12.5px] font-semibold text-[#44403c] mb-1">
                     HBL No.
                   </label>
                   <input
@@ -764,11 +764,11 @@ export default function JobDrawer({
                     name="hbl"
                     defaultValue={selectedJob.hbl || ""}
                     placeholder="เลข HBL (ถ้ามี)"
-                    className="w-full h-10 px-3 rounded-[6px] border border-[#cfc3b4] font-mono text-[13.5px]"
+                    className="w-full h-10 px-3 rounded-[6px] border border-[#d6d3d1] font-mono text-[13.5px]"
                   />
                 </div>
                 <div>
-                  <label htmlFor="field-invoiceNo" className="block text-[12.5px] font-semibold text-[#4a4037] mb-1">
+                  <label htmlFor="field-invoiceNo" className="block text-[12.5px] font-semibold text-[#44403c] mb-1">
                     Invoice No. (INV)
                   </label>
                   <input
@@ -777,11 +777,11 @@ export default function JobDrawer({
                     name="invoiceNo"
                     defaultValue={selectedJob.invoiceNo || ""}
                     placeholder="เลข Invoice"
-                    className="w-full h-10 px-3 rounded-[6px] border border-[#cfc3b4] font-mono text-[13.5px]"
+                    className="w-full h-10 px-3 rounded-[6px] border border-[#d6d3d1] font-mono text-[13.5px]"
                   />
                 </div>
                 <div>
-                  <label htmlFor="field-containerType" className="block text-[12.5px] font-semibold text-[#4a4037] mb-1">
+                  <label htmlFor="field-containerType" className="block text-[12.5px] font-semibold text-[#44403c] mb-1">
                     ขนาดตู้ / ปริมาณ (PL / Container)
                   </label>
                   <input
@@ -790,11 +790,11 @@ export default function JobDrawer({
                     name="containerType"
                     defaultValue={selectedJob.containerType || ""}
                     placeholder="เช่น 1 X 40' HQ หรือ 1 X LCL"
-                    className="w-full h-10 px-3 rounded-[6px] border border-[#cfc3b4] font-mono text-[13.5px]"
+                    className="w-full h-10 px-3 rounded-[6px] border border-[#d6d3d1] font-mono text-[13.5px]"
                   />
                 </div>
                 <div>
-                  <label htmlFor="field-etd" className="block text-[12.5px] font-semibold text-[#4a4037] mb-1">
+                  <label htmlFor="field-etd" className="block text-[12.5px] font-semibold text-[#44403c] mb-1">
                     ETD
                   </label>
                   <input
@@ -802,11 +802,11 @@ export default function JobDrawer({
                     type="date"
                     name="etd"
                     defaultValue={selectedJob.etd || ""}
-                    className="w-full h-10 px-3 rounded-[6px] border border-[#cfc3b4] num text-[13.5px]"
+                    className="w-full h-10 px-3 rounded-[6px] border border-[#d6d3d1] num text-[13.5px]"
                   />
                 </div>
                 <div>
-                  <label htmlFor="field-eta" className="block text-[12.5px] font-semibold text-[#4a4037] mb-1">
+                  <label htmlFor="field-eta" className="block text-[12.5px] font-semibold text-[#44403c] mb-1">
                     ETA
                   </label>
                   <input
@@ -814,11 +814,11 @@ export default function JobDrawer({
                     type="date"
                     name="eta"
                     defaultValue={selectedJob.eta || ""}
-                    className="w-full h-10 px-3 rounded-[6px] border border-[#cfc3b4] num text-[13.5px]"
+                    className="w-full h-10 px-3 rounded-[6px] border border-[#d6d3d1] num text-[13.5px]"
                   />
                 </div>
                 <div>
-                  <label htmlFor="field-jobDate" className="block text-[12.5px] font-semibold text-[#4a4037] mb-1">
+                  <label htmlFor="field-jobDate" className="block text-[12.5px] font-semibold text-[#44403c] mb-1">
                     วันที่เปิดงาน (Booking Date)
                   </label>
                   <input
@@ -826,11 +826,11 @@ export default function JobDrawer({
                     type="date"
                     name="jobDate"
                     defaultValue={selectedJob.jobDate || ""}
-                    className="w-full h-10 px-3 rounded-[6px] border border-[#cfc3b4] num text-[13.5px]"
+                    className="w-full h-10 px-3 rounded-[6px] border border-[#d6d3d1] num text-[13.5px]"
                   />
                 </div>
                 <div>
-                  <label htmlFor="field-clearDate" className="block text-[12.5px] font-semibold text-[#4a4037] mb-1">
+                  <label htmlFor="field-clearDate" className="block text-[12.5px] font-semibold text-[#44403c] mb-1">
                     วันที่ส่งมอบ / ปิดงาน (Delivery Date)
                   </label>
                   <input
@@ -838,13 +838,13 @@ export default function JobDrawer({
                     type="date"
                     name="clearDate"
                     defaultValue={selectedJob.clearDate || ""}
-                    className="w-full h-10 px-3 rounded-[6px] border border-[#cfc3b4] num text-[13.5px]"
+                    className="w-full h-10 px-3 rounded-[6px] border border-[#d6d3d1] num text-[13.5px]"
                   />
                 </div>
               </div>
 
               <div className="space-y-2">
-                <label htmlFor="field-updateStatus" className="block text-[12.5px] font-semibold text-[#4a4037]">
+                <label htmlFor="field-updateStatus" className="block text-[12.5px] font-semibold text-[#44403c]">
                   อัปเดตสถานะงาน (Update Status ใน Excel) &amp; สีไฮไลท์
                 </label>
                 <div className="flex flex-wrap items-center gap-1.5">
@@ -885,7 +885,7 @@ export default function JobDrawer({
               </div>
 
               <div>
-                <label htmlFor="field-remark" className="block text-[12.5px] font-semibold text-[#4a4037] mb-1">
+                <label htmlFor="field-remark" className="block text-[12.5px] font-semibold text-[#44403c] mb-1">
                   หมายเหตุ (Remark ใน Excel)
                 </label>
                 <textarea
@@ -893,7 +893,7 @@ export default function JobDrawer({
                   name="remark"
                   defaultValue={selectedJob.remark || ""}
                   placeholder="เช่น ปิดชุดบัญชีแล้ว / รอใบเสร็จท่าเรือ"
-                  className="w-full h-20 p-3 rounded-[6px] border border-[#cfc3b4] text-[13.5px]"
+                  className="w-full h-20 p-3 rounded-[6px] border border-[#d6d3d1] text-[13.5px]"
                 />
               </div>
             </form>
@@ -901,7 +901,7 @@ export default function JobDrawer({
         </div>
 
         {/* Drawer Footer Actions */}
-        <div className="px-6 py-4 border-t border-[#dfd5c8] bg-[#faf7f2] flex items-center justify-between">
+        <div className="px-6 py-4 border-t border-[#e7e5e4] bg-[#f8f7f5] flex items-center justify-between">
           {!editing ? (
             <>
               <button
@@ -909,13 +909,13 @@ export default function JobDrawer({
                   onClose();
                   setEditing(false);
                 }}
-                className="h-10 px-4 rounded-[6px] border border-[#cfc3b4] bg-white font-semibold text-[13.5px] text-[#1e1915]"
+                className="h-10 px-4 rounded-[6px] border border-[#d6d3d1] bg-white font-semibold text-[13.5px] text-[#1c1917]"
               >
                 ปิดหน้าต่าง
               </button>
               <button
                 onClick={() => setEditing(true)}
-                className="h-10 px-5 rounded-[6px] bg-[#c25700] hover:bg-[#a34800] text-white font-semibold text-[13.5px] inline-flex items-center gap-2 shadow-xs"
+                className="h-10 px-5 rounded-[6px] bg-[#ea580c] hover:bg-[#c2410c] text-white font-semibold text-[13.5px] inline-flex items-center gap-2 shadow-xs"
               >
                 <Edit3 className="w-4 h-4" />
                 <span>แก้ไขข้อมูลงาน</span>
@@ -926,7 +926,7 @@ export default function JobDrawer({
               <button
                 type="button"
                 onClick={() => setEditing(false)}
-                className="h-10 px-4 rounded-[6px] border border-[#cfc3b4] bg-white font-semibold text-[13.5px] text-[#1e1915]"
+                className="h-10 px-4 rounded-[6px] border border-[#d6d3d1] bg-white font-semibold text-[13.5px] text-[#1c1917]"
               >
                 ยกเลิก
               </button>
@@ -934,7 +934,7 @@ export default function JobDrawer({
                 type="submit"
                 form="jobEditForm"
                 disabled={saving}
-                className="h-10 px-5 rounded-[6px] bg-[#c25700] hover:bg-[#a34800] text-white font-semibold text-[13.5px] disabled:opacity-50 shadow-xs"
+                className="h-10 px-5 rounded-[6px] bg-[#ea580c] hover:bg-[#c2410c] text-white font-semibold text-[13.5px] disabled:opacity-50 shadow-xs"
               >
                 {saving
                   ? "กำลังเขียนลง Excel…"

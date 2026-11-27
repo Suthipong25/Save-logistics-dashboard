@@ -118,10 +118,10 @@ const FWD_STATUS_STEPS = [
     code: "Waiting",
     name: "Job Waiting",
     desc: "รอเอกสารปล่อยสินค้า / ตรวจปล่อย รอเตรียมเอกสารวางบิล",
-    activeBg: "bg-[#e6760a] border-[#e6760a] text-white",
-    inactiveBorder: "border-[#e6760a]/30 text-[#c2410c] hover:bg-[#fff7ed]",
-    badgeInactive: "bg-[#fff4e6] text-[#c2410c]",
-    dotColor: "bg-[#e6760a]",
+    activeBg: "bg-[#ea580c] border-[#ea580c] text-white",
+    inactiveBorder: "border-[#ea580c]/30 text-[#c2410c] hover:bg-[#fff7ed]",
+    badgeInactive: "bg-[#fff7ed] text-[#c2410c]",
+    dotColor: "bg-[#ea580c]",
   },
   {
     code: "Completed",
@@ -425,14 +425,14 @@ export default function JobsTable({
    * 3. RENDER UI
    * ========================================================================== */
   return (
-    <section className="bg-white rounded-[12px] border border-[#dfd5c8] shadow-xs">
+    <section className="bg-white rounded-[12px] border border-[#e7e5e4] shadow-xs">
       {/* --------------------------------------------------------------------
        * TOOLBAR: ค้นหา, กรองบริการ, กรองเดือน, กรองสถานะ, และกรองงานเกินกำหนด
        * -------------------------------------------------------------------- */}
-      <div className="p-4 border-b border-[#dfd5c8] flex flex-wrap items-center gap-3">
+      <div className="p-4 border-b border-[#e7e5e4] flex flex-wrap items-center gap-3">
         {/* ช่องค้นหาด่วน */}
         <div className="relative w-full sm:w-[280px]">
-          <Search className="w-4 h-4 text-[#574c43] absolute left-3 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 text-[#57534e] absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="search"
             aria-label="ค้นหาตาม Job No, ลูกค้า หรือ B/L"
@@ -442,12 +442,12 @@ export default function JobsTable({
               setPageNum(1);
             }}
             placeholder="ค้นหา Job No, ลูกค้า, B/L…"
-            className="w-full h-9 pl-9 pr-3 rounded-[6px] border border-[#cfc3b4] text-[13.5px] outline-none focus:border-[#e6760a]"
+            className="w-full h-9 pl-9 pr-3 rounded-[6px] border border-[#d6d3d1] text-[13.5px] outline-none focus:border-[#ea580c]"
           />
         </div>
 
         {/* ปุ่มเลือกกลุ่มบริการ (Segmented Buttons) */}
-        <div className="inline-flex rounded-[6px] border border-[#cfc3b4] overflow-hidden text-[12.5px] font-medium">
+        <div className="inline-flex rounded-[6px] border border-[#d6d3d1] overflow-hidden text-[12.5px] font-medium">
           <button
             onClick={() => {
               setServiceFilter("all");
@@ -455,8 +455,8 @@ export default function JobsTable({
             }}
             className={`px-3 h-9 ${
               serviceFilter === "all"
-                ? "bg-[#241c15] text-white"
-                : "bg-white text-[#4a4037] hover:bg-slate-50"
+                ? "bg-[#1c1917] text-white"
+                : "bg-white text-[#44403c] hover:bg-slate-50"
             }`}
           >
             ทั้งหมด
@@ -468,10 +468,10 @@ export default function JobsTable({
                 setServiceFilter(s.key);
                 setPageNum(1);
               }}
-              className={`px-3 h-9 border-l border-[#dfd5c8] font-mono text-xs ${
+              className={`px-3 h-9 border-l border-[#e7e5e4] font-mono text-xs ${
                 serviceFilter === s.key
-                  ? "bg-[#241c15] text-white"
-                  : "bg-white text-[#4a4037] hover:bg-slate-50"
+                  ? "bg-[#1c1917] text-white"
+                  : "bg-white text-[#44403c] hover:bg-slate-50"
               }`}
             >
               {s.code}
@@ -490,7 +490,7 @@ export default function JobsTable({
             className={`h-9 px-3 rounded-lg border text-xs font-semibold outline-none inline-flex items-center justify-between gap-2 transition-colors cursor-pointer ${
               selectedMonths.length > 0
                 ? "border-[#0284c7] bg-[#f0f9ff] text-[#0369a1] ring-1 ring-[#0284c7]"
-                : "border-[#cfc3b4] bg-white text-[#923e00] hover:border-slate-400"
+                : "border-[#d6d3d1] bg-white text-[#9a3412] hover:border-slate-400"
             }`}
           >
             <span className="truncate max-w-[180px]">
@@ -562,7 +562,7 @@ export default function JobsTable({
                           </span>
                           <span className="truncate">{m.label}</span>
                         </div>
-                        <span className="font-mono text-[11px] text-[#574c43] tabular-nums shrink-0">
+                        <span className="font-mono text-[11px] text-[#57534e] tabular-nums shrink-0">
                           {m.count}
                         </span>
                       </button>
@@ -584,7 +584,7 @@ export default function JobsTable({
             className={`h-9 px-3 max-w-[270px] rounded-lg border text-xs font-medium outline-none inline-flex items-center justify-between gap-2 transition-colors cursor-pointer ${
               selectedCustomers.length > 0
                 ? "border-[#0284c7] bg-[#f0f9ff] text-[#0369a1] font-semibold ring-1 ring-[#0284c7]"
-                : "border-slate-200 bg-white text-slate-800 hover:border-slate-300 focus-visible:border-[#923e00]"
+                : "border-slate-200 bg-white text-slate-800 hover:border-slate-300 focus-visible:border-[#9a3412]"
             }`}
           >
             <span className="truncate">
@@ -605,7 +605,7 @@ export default function JobsTable({
             <div className="absolute left-0 top-full mt-1.5 z-50 w-[330px] max-w-[90vw] rounded-lg border border-slate-200 bg-white shadow-xl overflow-hidden">
               <div className="p-2 border-b border-slate-100 bg-slate-50/70 space-y-1.5">
                 <div className="relative">
-                  <Search className="w-3.5 h-3.5 text-[#574c43] absolute left-2.5 top-1/2 -translate-y-1/2" />
+                  <Search className="w-3.5 h-3.5 text-[#57534e] absolute left-2.5 top-1/2 -translate-y-1/2" />
                   <input
                     type="search"
                     value={customerSearch}
@@ -670,7 +670,7 @@ export default function JobsTable({
                             {c.name}
                           </span>
                         </div>
-                        <span className="font-mono text-[11px] text-[#574c43] tabular-nums shrink-0">
+                        <span className="font-mono text-[11px] text-[#57534e] tabular-nums shrink-0">
                           {c.count}
                         </span>
                       </button>
@@ -731,7 +731,7 @@ export default function JobsTable({
             setPageNum(1);
           }}
           aria-label="กรองตามสถานะ"
-          className="h-9 px-3 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-800 focus:border-[#e6760a] focus:ring-1 focus:ring-[#e6760a] outline-none"
+          className="h-9 px-3 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-800 focus:border-[#ea580c] focus:ring-1 focus:ring-[#ea580c] outline-none"
         >
           <option value="all">ทุกสถานะ (All)</option>
           <option value="Booking">Job Booking Request</option>
@@ -750,7 +750,7 @@ export default function JobsTable({
               setOverdueOnly(e.target.checked);
               setPageNum(1);
             }}
-            className="w-3.5 h-3.5 accent-[#e6760a] rounded cursor-pointer"
+            className="w-3.5 h-3.5 accent-[#ea580c] rounded cursor-pointer"
           />
           <span>เฉพาะเกินกำหนด</span>
         </label>
@@ -765,9 +765,9 @@ export default function JobsTable({
        * FWD SYSTEM STATUS FILTER BAR: ตัวกรองด่วนตามสถานะ FWD System
        * Flow: Job Booking Request > Job Control > Job Waiting > Job Complete
        * -------------------------------------------------------------------- */}
-      <div className="px-4 py-2.5 bg-[#f8fafc] border-b border-[#dfd5c8] flex flex-wrap items-center gap-2 text-xs">
-        <span className="font-semibold text-[#923e00] flex items-center gap-1.5 mr-1 select-none">
-          <Layers className="w-3.5 h-3.5 text-[#923e00]" />
+      <div className="px-4 py-2.5 bg-[#f8fafc] border-b border-[#e7e5e4] flex flex-wrap items-center gap-2 text-xs">
+        <span className="font-semibold text-[#9a3412] flex items-center gap-1.5 mr-1 select-none">
+          <Layers className="w-3.5 h-3.5 text-[#9a3412]" />
           <span>สถานะ FWD System:</span>
         </span>
 
@@ -779,8 +779,8 @@ export default function JobsTable({
           }}
           className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border transition-[background-color,border-color,color,box-shadow] duration-150 ease-out text-xs font-medium cursor-pointer ${
             statusFilter === "all"
-              ? "bg-[#241c15] border-[#241c15] text-white shadow-sm font-semibold"
-              : "bg-white border-[#dfd5c8] text-[#4a4037] hover:bg-slate-100 hover:text-[#1e1915]"
+              ? "bg-[#1c1917] border-[#1c1917] text-white shadow-sm font-semibold"
+              : "bg-white border-[#e7e5e4] text-[#44403c] hover:bg-slate-100 hover:text-[#1c1917]"
           }`}
         >
           <span>ทั้งหมด</span>
@@ -788,7 +788,7 @@ export default function JobsTable({
             className={`px-1.5 py-0.2 text-[11px] rounded-full font-mono font-semibold ${
               statusFilter === "all"
                 ? "bg-white/20 text-white"
-                : "bg-slate-100 text-[#4a4037]"
+                : "bg-slate-100 text-[#44403c]"
             }`}
           >
             {fmtNum(fwdCounts.all)}
@@ -801,7 +801,7 @@ export default function JobsTable({
           return (
             <React.Fragment key={step.code}>
               {idx > 0 && idx < 4 && (
-                <span className="text-[#574c43] font-bold select-none text-xs hidden sm:inline px-0.5">
+                <span className="text-[#57534e] font-bold select-none text-xs hidden sm:inline px-0.5">
                   &gt;
                 </span>
               )}
@@ -840,8 +840,8 @@ export default function JobsTable({
 
         {/* แสดงคำอธิบายของสถานะที่เลือกอยู่ */}
         {statusFilter !== "all" && (
-          <span className="ml-auto text-[11.5px] text-[#923e00] font-medium bg-[#eaf4fc] px-2.5 py-1 rounded-md border border-[#923e00]/15 hidden md:inline-flex items-center gap-1.5">
-            <span className="w-1.5 h-1.5 rounded-full bg-[#923e00]" />
+          <span className="ml-auto text-[11.5px] text-[#9a3412] font-medium bg-[#eaf4fc] px-2.5 py-1 rounded-md border border-[#9a3412]/15 hidden md:inline-flex items-center gap-1.5">
+            <span className="w-1.5 h-1.5 rounded-full bg-[#9a3412]" />
             {statusFilter === "Booking" && "Job Booking Request: คำขอเปิดงาน / จองระวางเรือ-เครื่องบิน"}
             {statusFilter === "Control" && "Job Control: อยู่ระหว่างควบคุมและดำเนินงานขนส่ง"}
             {statusFilter === "Waiting" && "Job Waiting: รอเอกสาร / รอตรวจสอบ / รอปล่อยสินค้า"}
@@ -870,7 +870,7 @@ export default function JobsTable({
                       ? "กำลังเรียง: เดือน 01→12 และลำดับงาน 0001→9999 (คลิกเพื่อเรียงจากล่าสุดลงมา)"
                       : "กำลังเรียง: เดือน 12→01 และลำดับงานล่าสุด→0001 (คลิกเพื่อเรียงจาก 0001 ขึ้นไป)"
                   }
-                  className="inline-flex items-center gap-1.5 uppercase tracking-wider text-slate-700 hover:text-[#923e00] cursor-pointer select-none"
+                  className="inline-flex items-center gap-1.5 uppercase tracking-wider text-slate-700 hover:text-[#9a3412] cursor-pointer select-none"
                 >
                   <span>Job No</span>
                   {jobSortDir === "asc" ? (
@@ -917,17 +917,17 @@ export default function JobsTable({
                         onSelectJobNo(j.jobNo);
                       }
                     }}
-                    className={`cursor-pointer transition-[background-color] duration-150 focus-visible:outline-none focus-visible:bg-slate-100 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#923e00] ${
+                    className={`cursor-pointer transition-[background-color] duration-150 focus-visible:outline-none focus-visible:bg-slate-100 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#9a3412] ${
                       isHighlighted
                         ? "animate-row-flash"
                         : "hover:bg-slate-50/90"
                     }`}
                   >
                     {/* Job No & Join No */}
-                    <td className="py-3 px-4 font-mono font-bold text-[#923e00] whitespace-nowrap">
+                    <td className="py-3 px-4 font-mono font-bold text-[#1c1917] whitespace-nowrap">
                       <div>{j.jobNo}</div>
                       {j.joinNo && (
-                        <div className="text-[10.5px] font-normal text-[#574c43] font-mono">
+                        <div className="text-[10.5px] font-normal text-[#57534e] font-mono">
                           Join: {j.joinNo}
                         </div>
                       )}
@@ -958,7 +958,7 @@ export default function JobsTable({
                         {mainTrader}
                       </button>
                       {showSubCust && (
-                        <div className="text-[11.5px] text-[#574c43] truncate">
+                        <div className="text-[11.5px] text-[#57534e] truncate">
                           Agent: {j.customer}
                         </div>
                       )}
@@ -978,11 +978,11 @@ export default function JobsTable({
                     <td className="py-3 px-3 font-mono text-xs whitespace-nowrap">
                       {j.mbl || j.hbl || j.bl ? (
                         <div>
-                          <div className="font-semibold text-[#1e1915]">
+                          <div className="font-semibold text-[#1c1917]">
                             {j.mbl || j.bl || j.hbl}
                           </div>
                           {j.hbl && (j.mbl || j.bl) && j.hbl !== (j.mbl || j.bl) && (
-                            <div className="text-[10.5px] text-[#574c43] font-mono">
+                            <div className="text-[10.5px] text-[#57534e] font-mono">
                               HBL: {j.hbl}
                             </div>
                           )}
@@ -993,7 +993,7 @@ export default function JobsTable({
                           )}
                         </div>
                       ) : j.declarationNo ? (
-                        <div className="font-semibold text-[#1e1915]">
+                        <div className="font-semibold text-[#1c1917]">
                           {j.declarationNo}
                         </div>
                       ) : (
@@ -1002,12 +1002,12 @@ export default function JobsTable({
                     </td>
 
                     {/* Invoice No */}
-                    <td className="py-3 px-3 font-mono text-xs text-[#1e1915] max-w-[150px] truncate">
+                    <td className="py-3 px-3 font-mono text-xs text-[#1c1917] max-w-[150px] truncate">
                       {j.invoiceNo || <span className="text-slate-300 font-mono">—</span>}
                     </td>
 
                     {/* ETD & ETA */}
-                    <td className="py-3 px-3 num text-[#1e1915] whitespace-nowrap">
+                    <td className="py-3 px-3 num text-[#1c1917] whitespace-nowrap">
                       <div>ETD: {fmtDate(j.etd)}</div>
                       {j.eta && (
                         <div className="text-[11px] text-[#5288b6] font-mono">
@@ -1017,10 +1017,10 @@ export default function JobsTable({
                     </td>
 
                     {/* Carrier, Vessel, Container & Route */}
-                    <td className="py-2.5 px-3 font-mono text-xs text-[#4a4037] max-w-[210px]">
-                      <div className="font-semibold text-[#1e1915] truncate">{j.containerType || "—"}</div>
+                    <td className="py-2.5 px-3 font-mono text-xs text-[#44403c] max-w-[210px]">
+                      <div className="font-semibold text-[#1c1917] truncate">{j.containerType || "—"}</div>
                       {j.carrier && (
-                        <div className="text-[11px] font-semibold text-[#923e00] truncate mt-0.5 flex items-center gap-1" title={j.carrier}>
+                        <div className="text-[11px] font-semibold text-[#9a3412] truncate mt-0.5 flex items-center gap-1" title={j.carrier}>
                           {j.service?.includes("AIR") ? (
                             <Plane className="w-3 h-3 text-sky-600 shrink-0" />
                           ) : (
@@ -1030,7 +1030,7 @@ export default function JobsTable({
                         </div>
                       )}
                       {(j.vessel || j.flightNo) && (
-                        <div className="text-[10.5px] text-[#574c43] truncate font-normal" title={j.vessel || j.flightNo}>
+                        <div className="text-[10.5px] text-[#57534e] truncate font-normal" title={j.vessel || j.flightNo}>
                           {j.vessel || j.flightNo} {j.flightTime ? `(${j.flightTime})` : ""}
                         </div>
                       )}
@@ -1042,7 +1042,7 @@ export default function JobsTable({
                     </td>
 
                     {/* CS In-charge */}
-                    <td className="py-3 px-3 font-mono text-xs font-semibold text-[#923e00] whitespace-nowrap">
+                    <td className="py-3 px-3 font-mono text-xs font-semibold text-[#9a3412] whitespace-nowrap">
                       {j.csName || "—"}
                     </td>
 
@@ -1059,7 +1059,7 @@ export default function JobsTable({
                             {upd.text}
                           </div>
                         ) : (
-                          <span className="text-[#574c43]">—</span>
+                          <span className="text-[#57534e]">—</span>
                         );
                       })()}
                     </td>
@@ -1073,22 +1073,22 @@ export default function JobsTable({
       {/* --------------------------------------------------------------------
        * PAGINATION TOOLBAR: สลับหน้าข้อมูล
        * -------------------------------------------------------------------- */}
-      <div className="px-4 py-3 border-t border-[#dfd5c8] rounded-b-[12px] flex items-center justify-between text-[13px] text-[#4a4037]">
+      <div className="px-4 py-3 border-t border-[#e7e5e4] rounded-b-[12px] flex items-center justify-between text-[13px] text-[#44403c]">
         <span>
-          หน้า <b className="text-[#1e1915]">{pageNum}</b> จาก {totalPages}
+          หน้า <b className="text-[#1c1917]">{pageNum}</b> จาก {totalPages}
         </span>
         <div className="flex gap-1.5">
           <button
             disabled={pageNum <= 1}
             onClick={() => setPageNum((p) => Math.max(1, p - 1))}
-            className="px-3 py-1 rounded border border-[#cfc3b4] disabled:opacity-40 hover:bg-slate-50"
+            className="px-3 py-1 rounded border border-[#d6d3d1] disabled:opacity-40 hover:bg-slate-50"
           >
             ก่อนหน้า
           </button>
           <button
             disabled={pageNum >= totalPages}
             onClick={() => setPageNum((p) => p + 1)}
-            className="px-3 py-1 rounded border border-[#cfc3b4] disabled:opacity-40 hover:bg-slate-50"
+            className="px-3 py-1 rounded border border-[#d6d3d1] disabled:opacity-40 hover:bg-slate-50"
           >
             ถัดไป
           </button>

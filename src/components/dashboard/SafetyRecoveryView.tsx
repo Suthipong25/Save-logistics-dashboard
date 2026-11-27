@@ -53,20 +53,20 @@ export default function SafetyRecoveryView({
       {/* --------------------------------------------------------------------
        * TOP KPI CARD: ประวัติ Snapshot
        * -------------------------------------------------------------------- */}
-      <div className="bg-white rounded-[8px] border border-[#dfd5c8] p-5 flex items-start gap-4 shadow-sm">
-        <div className="w-12 h-12 rounded-[8px] bg-[#eaf4fc] text-[#923e00] grid place-items-center shrink-0">
+      <div className="bg-white rounded-[8px] border border-[#e7e5e4] p-5 flex items-start gap-4 shadow-sm">
+        <div className="w-12 h-12 rounded-[8px] bg-[#eaf4fc] text-[#9a3412] grid place-items-center shrink-0">
           <History className="w-6 h-6" />
         </div>
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
-            <span className="text-[11px] font-mono font-bold uppercase px-2 py-0.5 rounded bg-[#eaf4fc] text-[#923e00] border border-[#923e00]/20">
+            <span className="text-[11px] font-mono font-bold uppercase px-2 py-0.5 rounded bg-[#eaf4fc] text-[#9a3412] border border-[#9a3412]/20">
               {snapshots.length} สแนปช็อต
             </span>
           </div>
-          <div className="text-[17px] font-bold text-[#1e1915] mt-1.5 truncate">
+          <div className="text-[17px] font-bold text-[#1c1917] mt-1.5 truncate">
             {snapshots[0]?.displayTime || "พร้อมใช้งาน"}
           </div>
-          <p className="text-[12.5px] text-[#4a4037] mt-1 leading-relaxed truncate">
+          <p className="text-[12.5px] text-[#44403c] mt-1 leading-relaxed truncate">
             {snapshots[0]
               ? `${fmtNum(snapshots[0].totalJobs)} งาน · ${fmtNum(snapshots[0].totalTransport)} รถ (${(snapshots[0].fileSize / (1024 * 1024)).toFixed(2)} MB)`
               : "ระบบเก็บประวัติไฟล์ย้อนหลังทุกเวอร์ชัน"}
@@ -77,16 +77,16 @@ export default function SafetyRecoveryView({
       {/* --------------------------------------------------------------------
        * MAIN CONTAINER: ประวัติสำรองข้อมูล & กู้คืน (Daily Snapshots Archive)
        * -------------------------------------------------------------------- */}
-      <div className="bg-white rounded-[8px] border border-[#dfd5c8] overflow-hidden shadow-sm">
+      <div className="bg-white rounded-[8px] border border-[#e7e5e4] overflow-hidden shadow-sm">
         {/* Header with Title and Backup Action */}
-        <div className="border-b border-[#dfd5c8] px-5 py-4 bg-[#fafbfc] flex flex-wrap items-center justify-between gap-4">
+        <div className="border-b border-[#e7e5e4] px-5 py-4 bg-[#fafbfc] flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <History className="w-5 h-5 text-[#e6760a]" />
+            <History className="w-5 h-5 text-[#ea580c]" />
             <div>
-              <h2 className="text-[15px] font-bold text-[#1e1915]">
+              <h2 className="text-[15px] font-bold text-[#1c1917]">
                 ประวัติสำรองข้อมูล & กู้คืน (Daily Snapshots Archive)
               </h2>
-              <p className="text-[12px] text-[#4a4037]">
+              <p className="text-[12px] text-[#44403c]">
                 ระบบจัดเก็บสำเนาไฟล์ย้อนหลัง {snapshots.length} เวอร์ชัน สามารถดาวน์โหลดไฟล์ต้นฉบับไปกู้คืนได้ทุกช่วงเวลา
               </p>
             </div>
@@ -95,7 +95,7 @@ export default function SafetyRecoveryView({
           <button
             onClick={onSyncNow}
             disabled={isSyncing}
-            className="h-8 px-3.5 rounded-[6px] bg-[#923e00] hover:bg-[#241c15] disabled:opacity-60 text-white font-medium text-xs flex items-center gap-1.5 shadow-sm transition-colors"
+            className="h-8 px-3.5 rounded-[6px] bg-[#9a3412] hover:bg-[#1c1917] disabled:opacity-60 text-white font-medium text-xs flex items-center gap-1.5 shadow-sm transition-colors"
             title="ซิงก์และสร้าง Snapshot สำรองข้อมูลชุดใหม่ทันที"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${isSyncing ? "animate-spin" : ""}`} />
@@ -105,17 +105,17 @@ export default function SafetyRecoveryView({
 
         {/* Snapshot Table */}
         <div className="p-5">
-          <div className="p-4 rounded-[8px] bg-[#eaf4fc] border border-[#923e00]/20 flex items-start gap-3 mb-5">
-            <ShieldCheck className="w-5 h-5 text-[#923e00] shrink-0 mt-0.5" />
-            <div className="text-[13px] text-[#923e00] leading-relaxed">
+          <div className="p-4 rounded-[8px] bg-[#eaf4fc] border border-[#9a3412]/20 flex items-start gap-3 mb-5">
+            <ShieldCheck className="w-5 h-5 text-[#9a3412] shrink-0 mt-0.5" />
+            <div className="text-[13px] text-[#9a3412] leading-relaxed">
               <b>ระบบสำรองข้อมูลอัตโนมัติ (Automated Snapshot Archiving):</b> ทุกครั้งที่มีการซิงก์ข้อมูล ระบบจะเก็บสำเนา Snapshot ฉบับเต็มของไฟล์ Excel ในเซิร์ฟเวอร์แบบ Versioning ทันที หากเกิดเหตุการณ์ไฟล์ใน SharePoint ถูกลบ ชีทหาย หรือสูตรพัง สามารถคลิกปุ่ม <b>&quot;ดาวน์โหลด .xlsx เพื่อกู้คืน&quot;</b> ในตารางด้านล่าง เพื่อนำไฟล์ฉบับสมบูรณ์กลับไปกู้คืนได้ 100%
             </div>
           </div>
 
-          <div className="border border-[#dfd5c8] rounded-[6px] overflow-x-auto">
+          <div className="border border-[#e7e5e4] rounded-[6px] overflow-x-auto">
             <table className="w-full text-left border-collapse text-[13px]">
               <thead>
-                <tr className="bg-[#faf7f2] text-[#4a4037] font-mono text-[11px] uppercase border-b border-[#dfd5c8]">
+                <tr className="bg-[#f8f7f5] text-[#44403c] font-mono text-[11px] uppercase border-b border-[#e7e5e4]">
                   <th className="py-2.5 px-4 font-semibold">เวลาบันทึก (Timestamp)</th>
                   <th className="py-2.5 px-4 font-semibold">ชื่อไฟล์สำรอง (Snapshot File)</th>
                   <th className="py-2.5 px-4 font-semibold">ขนาดไฟล์</th>
@@ -124,30 +124,30 @@ export default function SafetyRecoveryView({
                   <th className="py-2.5 px-4 text-right font-semibold">ดาวน์โหลดกู้คืน</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#dfd5c8]">
+              <tbody className="divide-y divide-[#e7e5e4]">
                 {snapshots.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="py-8 text-center text-[#4a4037]">
+                    <td colSpan={6} className="py-8 text-center text-[#44403c]">
                       ยังไม่มีประวัติ Snapshot ในระบบ
                     </td>
                   </tr>
                 ) : (
                   snapshots.map((s, idx) => (
                     <tr key={s.id || idx} className="hover:bg-slate-50 transition-colors">
-                      <td className="py-3 px-4 font-semibold text-[#1e1915] whitespace-nowrap">
+                      <td className="py-3 px-4 font-semibold text-[#1c1917] whitespace-nowrap">
                         {s.displayTime || s.timestamp}
                       </td>
-                      <td className="py-3 px-4 font-mono text-[#923e00] font-medium whitespace-nowrap">
+                      <td className="py-3 px-4 font-mono text-[#9a3412] font-medium whitespace-nowrap">
                         {s.filename}
                       </td>
-                      <td className="py-3 px-4 font-mono text-[#4a4037] whitespace-nowrap">
+                      <td className="py-3 px-4 font-mono text-[#44403c] whitespace-nowrap">
                         {(s.fileSize / (1024 * 1024)).toFixed(2)} MB
                       </td>
-                      <td className="py-3 px-4 text-[#1e1915] whitespace-nowrap">
+                      <td className="py-3 px-4 text-[#1c1917] whitespace-nowrap">
                         <span className="font-semibold">{fmtNum(s.totalJobs)}</span> งาน /{" "}
                         <span className="font-semibold">{fmtNum(s.totalTransport)}</span> รถ
                       </td>
-                      <td className="py-3 px-4 font-mono text-xs text-[#4a4037] whitespace-nowrap" title={s.sha256}>
+                      <td className="py-3 px-4 font-mono text-xs text-[#44403c] whitespace-nowrap" title={s.sha256}>
                         {s.sha256 ? `${s.sha256.substring(0, 10)}...` : "-"}
                       </td>
                       <td className="py-3 px-4 text-right whitespace-nowrap">

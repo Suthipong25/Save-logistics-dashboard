@@ -66,14 +66,14 @@ export function StagingDropzone({
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-      <section className="lg:col-span-8 bg-white rounded-[12px] border border-[#dfd5c8] p-6 flex flex-col justify-between shadow-xs">
+      <section className="lg:col-span-8 bg-white rounded-[12px] border border-[#e7e5e4] p-6 flex flex-col justify-between shadow-xs">
         <div>
-          <div className="border-b border-[#dfd5c8] pb-4">
-            <h2 className="text-[17px] font-bold text-[#1e1915] flex items-center gap-2">
-              <UploadCloud className="w-5 h-5 text-[#e6760a]" />
+          <div className="border-b border-[#e7e5e4] pb-4">
+            <h2 className="text-[17px] font-bold text-[#1c1917] flex items-center gap-2">
+              <UploadCloud className="w-5 h-5 text-[#ea580c]" />
               <span>ทดสอบโยนไฟล์แนบ FWD & รายงานใบขน (Staging Ingestion)</span>
             </h2>
-            <p className="text-[13px] text-[#4a4037] mt-1">
+            <p className="text-[13px] text-[#44403c] mt-1">
               ทดสอบประมวลผลไฟล์แนบได้อย่างปลอดภัยโดย <b>ไม่กระทบไฟล์หลัก</b> พร้อมตารางตรวจสอบความถูกต้องก่อนกดบันทึก
             </p>
           </div>
@@ -83,10 +83,10 @@ export function StagingDropzone({
             <div className="flex items-center gap-2">
               <Sparkles className="w-4 h-4 text-amber-600 shrink-0" />
               <div>
-                <span className="font-bold text-[#1e1915]">
+                <span className="font-bold text-[#1c1917]">
                   โหมดซิงค์อัตโนมัติ (Auto-Apply on Drop)
                 </span>
-                <p className="text-[11.5px] text-[#4a4037]">
+                <p className="text-[11.5px] text-[#44403c]">
                   บันทึกและซิงค์ลงฐานข้อมูลทันทีเมื่อลากไฟล์วาง (ไม่ต้องรอกดยืนยันทีละขั้นตอน)
                 </p>
               </div>
@@ -129,8 +129,8 @@ export function StagingDropzone({
             }}
             className={`mt-3 border-2 border-dashed rounded-[10px] p-6 text-center transition-[transform,background-color,border-color,box-shadow] duration-200 ease-out cursor-pointer flex flex-col items-center justify-center block ${
               isDragOver
-                ? "border-[#e6760a] bg-[#fff4e6] scale-[1.01] shadow-md ring-4 ring-[#e6760a]/15"
-                : "border-[#cfc3b4] hover:border-[#e6760a] bg-[#faf7f2]/70 hover:bg-[#fff9f2]"
+                ? "border-[#ea580c] bg-[#fff7ed] scale-[1.01] shadow-md ring-4 ring-[#ea580c]/15"
+                : "border-[#d6d3d1] hover:border-[#ea580c] bg-[#f8f7f5]/70 hover:bg-[#fff9f2]"
             }`}
           >
             <input
@@ -146,19 +146,19 @@ export function StagingDropzone({
               }}
             />
             <div
-              className={`w-12 h-12 rounded-full bg-[#fff4e6] text-[#e6760a] grid place-items-center shadow-xs transition-transform duration-200 ${
+              className={`w-12 h-12 rounded-full bg-[#fff7ed] text-[#ea580c] grid place-items-center shadow-xs transition-transform duration-200 ${
                 isDragOver ? "scale-110 animate-bounce" : ""
               }`}
             >
               <UploadCloud className="w-6 h-6" />
             </div>
-            <h3 className="mt-3 text-[15px] font-bold text-[#1e1915]">
+            <h3 className="mt-3 text-[15px] font-bold text-[#1c1917]">
               ลากไฟล์รายงานมาวางที่นี่ (รองรับหลายไฟล์พร้อมกัน)
             </h3>
-            <p className="text-[12.5px] text-[#4a4037] mt-1 max-w-[460px]">
+            <p className="text-[12.5px] text-[#44403c] mt-1 max-w-[460px]">
               สามารถโยนรายงาน Shipping, Transport, Oversea, และ Air Freight มาพร้อมกันได้เลย ระบบจะแยกหมวดหมู่อัตโนมัติ (.xlsx / .xls / .csv)
             </p>
-            <div className="mt-3 inline-flex items-center gap-2 px-3.5 py-1.5 rounded-[6px] bg-[#c25700] hover:bg-[#a34800] text-white font-medium text-xs shadow-2xs transition-colors">
+            <div className="mt-3 inline-flex items-center gap-2 px-3.5 py-1.5 rounded-[6px] bg-[#ea580c] hover:bg-[#c2410c] text-white font-medium text-xs shadow-2xs transition-colors">
               <UploadCloud className="w-3.5 h-3.5" />
               <span>เลือกไฟล์จากเครื่อง (เลือกได้หลายไฟล์)</span>
             </div>
@@ -166,9 +166,9 @@ export function StagingDropzone({
 
           {/* แสดงรายการไฟล์ที่อัปโหลด */}
           {uploadedFilesList.length > 0 && (
-            <div className="mt-4 p-3.5 rounded-[8px] bg-slate-50 border border-[#dfd5c8] space-y-2">
+            <div className="mt-4 p-3.5 rounded-[8px] bg-slate-50 border border-[#e7e5e4] space-y-2">
               <div className="flex items-center justify-between">
-                <div className="text-xs font-semibold text-[#1e1915] flex items-center gap-2">
+                <div className="text-xs font-semibold text-[#1c1917] flex items-center gap-2">
                   <FileSpreadsheet className="w-4 h-4 text-emerald-600 shrink-0" />
                   <span>ไฟล์ที่นำเข้า ({uploadedFilesList.length} ไฟล์):</span>
                 </div>
@@ -185,12 +185,12 @@ export function StagingDropzone({
                     <FileSpreadsheet className="w-3.5 h-3.5 text-[#0d7a5f] shrink-0" />
                     <div className="min-w-0 flex-1">
                       <div
-                        className="font-medium text-[#1e1915] truncate"
+                        className="font-medium text-[#1c1917] truncate"
                         title={f.name}
                       >
                         {f.name}
                       </div>
-                      <div className="text-[11px] text-[#574c43] font-mono">
+                      <div className="text-[11px] text-[#57534e] font-mono">
                         {(f.size / 1024).toFixed(1)} KB
                       </div>
                     </div>
@@ -306,7 +306,7 @@ export function StagingDropzone({
                   className={`px-4 py-2.5 rounded-lg text-xs font-bold shadow-xs flex items-center gap-2 transition-[background-color,color,box-shadow] cursor-pointer ${
                     selectedIds.size > 0 || selectedTransportIds.size > 0
                       ? "bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white shadow-emerald-700/20"
-                      : "bg-slate-200 text-[#574c43] cursor-not-allowed"
+                      : "bg-slate-200 text-[#57534e] cursor-not-allowed"
                   }`}
                   title={`บันทึกและซิงค์ข้อมูลที่เลือกทั้งหมด (${
                     selectedIds.size + selectedTransportIds.size
@@ -332,24 +332,24 @@ export function StagingDropzone({
           )}
         </div>
 
-        <div className="mt-4 pt-3 border-t border-[#dfd5c8] flex items-center justify-between text-xs text-[#4a4037]">
+        <div className="mt-4 pt-3 border-t border-[#e7e5e4] flex items-center justify-between text-xs text-[#44403c]">
           <button
             onClick={() => onSyncNow()}
-            className="font-medium text-[#e6760a] hover:underline inline-flex items-center gap-1 cursor-pointer"
+            className="font-medium text-[#ea580c] hover:underline inline-flex items-center gap-1 cursor-pointer"
           >
             <RefreshCw className="w-3.5 h-3.5" />
             <span>ดึงสถานะล่าสุดจาก SharePoint Excel</span>
           </button>
-          <span className="text-[#574c43]">
+          <span className="text-[#57534e]">
             ระบบปกป้องไฟล์หลักด้วย Local Snapshot เสมอ
           </span>
         </div>
       </section>
 
       {/* 4 Steps Pipeline Card */}
-      <section className="lg:col-span-4 bg-white rounded-[12px] border border-[#dfd5c8] p-6 flex flex-col justify-between shadow-xs">
+      <section className="lg:col-span-4 bg-white rounded-[12px] border border-[#e7e5e4] p-6 flex flex-col justify-between shadow-xs">
         <div>
-          <h3 className="text-[14.5px] font-bold text-[#1e1915] border-b border-[#dfd5c8] pb-3">
+          <h3 className="text-[14.5px] font-bold text-[#1c1917] border-b border-[#e7e5e4] pb-3">
             ขั้นตอน Staging Ingestion 4 ระดับ
           </h3>
           <div className="mt-4 space-y-2.5">
@@ -384,8 +384,8 @@ export function StagingDropzone({
                     done
                       ? "bg-[#e6f5f0]/60 border-[#0d7a5f]/30"
                       : active
-                      ? "bg-[#fff4e6]/70 border-[#e6760a]/40"
-                      : "bg-[#faf7f2]/60 border-[#dfd5c8]"
+                      ? "bg-[#fff7ed]/70 border-[#ea580c]/40"
+                      : "bg-[#f8f7f5]/60 border-[#e7e5e4]"
                   }`}
                 >
                   <div className="flex items-center justify-between font-semibold">
@@ -394,8 +394,8 @@ export function StagingDropzone({
                         done
                           ? "text-[#0d7a5f]"
                           : active
-                          ? "text-[#e6760a]"
-                          : "text-[#1e1915]"
+                          ? "text-[#ea580c]"
+                          : "text-[#1c1917]"
                       }
                     >
                       {st.step}. {st.title}
@@ -404,7 +404,7 @@ export function StagingDropzone({
                       {done ? "✓ เสร็จ" : active ? "กำลังตรวจ..." : "รอ"}
                     </span>
                   </div>
-                  <div className="text-[11px] text-[#4a4037] mt-0.5">
+                  <div className="text-[11px] text-[#44403c] mt-0.5">
                     {st.sub}
                   </div>
                 </div>
@@ -413,7 +413,7 @@ export function StagingDropzone({
           </div>
         </div>
 
-        <div className="mt-4 pt-3 border-t border-[#dfd5c8] text-[11.5px] text-[#574c43] leading-relaxed">
+        <div className="mt-4 pt-3 border-t border-[#e7e5e4] text-[11.5px] text-[#57534e] leading-relaxed">
           💡 <b>คำแนะนำ:</b> ตารางด้านล่างจะเปิดให้ดูข้อมูลที่อ่านได้ทั้งหมด คุณสามารถค้นหาและตรวจสอบได้ก่อนกดยืนยัน
         </div>
       </section>

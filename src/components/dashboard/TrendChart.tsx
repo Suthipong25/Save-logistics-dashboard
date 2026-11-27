@@ -13,10 +13,10 @@
  *    - SEA Import (เรือขาเข้า) - #0284c7
  *    - SEA Export (เรือขาออก) - #059669
  *    - AIR Import (แอร์ขาเข้า) - #8b5cf6
- *    - AIR Export (แอร์ขาออก) - #e6760a
+ *    - AIR Export (แอร์ขาออก) - #ea580c
  *    - Transport (งานรถขนส่ง) - #d97706
  *    - Freight (เฟรท) - #c07d53
- *    - งานรวมทั้งหมด (Total) - #241c15
+ *    - งานรวมทั้งหมด (Total) - #1c1917
  * 3. แสดงตัวเลขจำนวนงานบนยอดแท่ง/เส้น (Data Labels) อ่านง่าย มีขอบขาวป้องกันการกลืน
  * 4. สเกลขยายเต็มความกว้างหน้าจอ (Full Width) กว้าง 1,120px x สูง 440px อ่านค่าได้สบายตา
  * 5. Interactive Legend: คลิกเปิด/ปิดเส้นหรือแท่งแต่ละประเภทงานได้อิสระ
@@ -96,10 +96,10 @@ export const SERIES_LIST: SeriesMeta[] = [
   { key: "seaImport", label: "SEA Import", sub: "เรือขาเข้า", color: "#0284c7", strokeWidth: 2.4, labelOffsetY: -8 },
   { key: "seaExport", label: "SEA Export", sub: "เรือขาออก", color: "#059669", strokeWidth: 2.4, labelOffsetY: 14 },
   { key: "airImport", label: "AIR Import", sub: "แอร์ขาเข้า", color: "#8b5cf6", strokeWidth: 2.4, labelOffsetY: -8 },
-  { key: "airExport", label: "AIR Export", sub: "แอร์ขาออก", color: "#e6760a", strokeWidth: 2.4, labelOffsetY: 14 },
+  { key: "airExport", label: "AIR Export", sub: "แอร์ขาออก", color: "#ea580c", strokeWidth: 2.4, labelOffsetY: 14 },
   { key: "transport", label: "Transport",  sub: "เที่ยวรถ",   color: "#d97706", strokeWidth: 2.4, dash: "4 3", labelOffsetY: -8 },
   { key: "freight",   label: "Freight",    sub: "เฟรท",       color: "#c07d53", strokeWidth: 2.2, labelOffsetY: 14 },
-  { key: "total",     label: "งานชิปเมนท์รวม", sub: "Total",  color: "#241c15", strokeWidth: 3.0, labelOffsetY: -12 },
+  { key: "total",     label: "งานชิปเมนท์รวม", sub: "Total",  color: "#1c1917", strokeWidth: 3.0, labelOffsetY: -12 },
 ];
 
 export default function TrendChart({
@@ -110,7 +110,7 @@ export default function TrendChart({
   compact = false,
   defaultViewMode,
   title,
-  accent = "#1e1915",
+  accent = "#1c1917",
 }: TrendChartProps) {
   // โหมดการแสดงผล: "months" = กราฟเส้นรวม 12 เดือน, "daily" = แผนภูมิแท่งรายวัน วันที่ 1 - 31
   const [viewMode, setViewMode] = useState<"months" | "daily">(
@@ -260,19 +260,19 @@ export default function TrendChart({
         <div className="flex items-baseline justify-between gap-3">
           <div className="flex items-center gap-2">
             <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: accent }} />
-            <h3 className="text-[14px] font-bold text-[#1e1915]">{title}</h3>
+            <h3 className="text-[14px] font-bold text-[#1c1917]">{title}</h3>
           </div>
           <div className="text-xs text-slate-500">
-            <span className="font-mono font-bold text-[16px] text-[#1e1915] tabular-nums">
+            <span className="font-mono font-bold text-[16px] text-[#1c1917] tabular-nums">
               {fmtNum(seriesTotals.total + seriesTotals.transport)}
             </span>{" "}
             งาน
           </div>
         </div>
       ) : (
-      <div className="flex flex-wrap items-center justify-between gap-3 pb-3.5 border-b border-[#dfd5c8]">
+      <div className="flex flex-wrap items-center justify-between gap-3 pb-3.5 border-b border-[#e7e5e4]">
         {/* Toggle Mode Segmented Buttons */}
-        <div className="inline-flex rounded-[8px] border border-[#cfc3b4] bg-[#f8fafc] p-0.5 text-xs font-semibold shadow-2xs">
+        <div className="inline-flex rounded-[8px] border border-[#d6d3d1] bg-[#f8fafc] p-0.5 text-xs font-semibold shadow-2xs">
           <button
             type="button"
             onClick={() => {
@@ -282,8 +282,8 @@ export default function TrendChart({
             }}
             className={`px-3.5 py-1.5 rounded-[6px] transition-[background-color,color,box-shadow] duration-150 cursor-pointer flex items-center gap-2 ${
               viewMode === "months"
-                ? "bg-[#241c15] text-white shadow-xs"
-                : "text-[#4a4037] hover:text-[#1e1915]"
+                ? "bg-[#1c1917] text-white shadow-xs"
+                : "text-[#44403c] hover:text-[#1c1917]"
             }`}
           >
             <TrendingUp className="w-4 h-4" />
@@ -300,8 +300,8 @@ export default function TrendChart({
             }}
             className={`px-3.5 py-1.5 rounded-[6px] transition-[background-color,color,box-shadow] duration-150 cursor-pointer flex items-center gap-2 ${
               viewMode === "daily"
-                ? "bg-[#241c15] text-white shadow-xs"
-                : "text-[#4a4037] hover:text-[#1e1915]"
+                ? "bg-[#1c1917] text-white shadow-xs"
+                : "text-[#44403c] hover:text-[#1c1917]"
             }`}
           >
             <BarChart2 className="w-4 h-4" />
@@ -317,8 +317,8 @@ export default function TrendChart({
             onClick={() => setShowDataLabels((v) => !v)}
             className={`px-3 py-1.5 rounded-[6px] text-xs font-semibold border transition-all duration-150 flex items-center gap-1.5 cursor-pointer ${
               showDataLabels
-                ? "bg-[#eaf4fc] border-[#923e00]/30 text-[#923e00]"
-                : "bg-white border-[#dfd5c8] text-[#64748b] hover:text-[#1e1915]"
+                ? "bg-[#eaf4fc] border-[#9a3412]/30 text-[#9a3412]"
+                : "bg-white border-[#e7e5e4] text-[#64748b] hover:text-[#1c1917]"
             }`}
             title="คลิกเพื่อเปิด/ปิดการแสดงตัวเลขจำนวนงานบนแผนภูมิ"
           >
@@ -329,7 +329,7 @@ export default function TrendChart({
           {/* Month Selector for Daily Bar Chart */}
           {viewMode === "daily" && (
             <div className="flex items-center gap-1.5 text-xs">
-              <span className="text-[#4a4037] font-medium hidden sm:inline">เดือน:</span>
+              <span className="text-[#44403c] font-medium hidden sm:inline">เดือน:</span>
               <select
                 aria-label="เลือกเดือนสำหรับดูแผนภูมิแท่งรายวัน"
                 value={activeMonth === "all" ? "2026-11" : activeMonth}
@@ -337,7 +337,7 @@ export default function TrendChart({
                   onSelectMonth(e.target.value);
                   setHoverIndex(null);
                 }}
-                className="h-8 px-2.5 rounded-[6px] border border-[#cfc3b4] bg-white text-xs font-semibold text-[#923e00] outline-none focus:border-[#e6760a] cursor-pointer shadow-2xs"
+                className="h-8 px-2.5 rounded-[6px] border border-[#d6d3d1] bg-white text-xs font-semibold text-[#9a3412] outline-none focus:border-[#ea580c] cursor-pointer shadow-2xs"
               >
                 {monthsData.map((m) => (
                   <option key={m.key} value={m.key}>
@@ -543,7 +543,7 @@ export default function TrendChart({
                         fontSize={isHovered ? "11" : "10"}
                         fontWeight="700"
                         fontFamily="IBM Plex Mono, monospace"
-                        fill="#1e1915"
+                        fill="#1c1917"
                         className="pointer-events-none select-none"
                       >
                         {fmtNum(dayTotal)}
@@ -558,7 +558,7 @@ export default function TrendChart({
                       fontSize={isHovered ? "11" : "9.5"}
                       fontWeight={isHovered ? "700" : (i % 2 === 0 ? "600" : "500")}
                       fontFamily="IBM Plex Mono, monospace"
-                      fill={isHovered ? "#e6760a" : (i % 2 === 0 ? "#1e293b" : "#64748b")}
+                      fill={isHovered ? "#ea580c" : (i % 2 === 0 ? "#1e293b" : "#64748b")}
                       className="pointer-events-none select-none"
                     >
                       {d.label}
@@ -671,7 +671,7 @@ export default function TrendChart({
                       fontSize="11.5"
                       fontWeight={isHovered ? "700" : "600"}
                       fontFamily="IBM Plex Mono, monospace"
-                      fill={isHovered ? "#e6760a" : "#334155"}
+                      fill={isHovered ? "#ea580c" : "#334155"}
                     >
                       {d.label}
                     </text>
@@ -698,7 +698,7 @@ export default function TrendChart({
                           fontSize={isHovered ? "12" : "10.5"}
                           fontWeight="800"
                           fontFamily="IBM Plex Mono, monospace"
-                          fill="#241c15"
+                          fill="#1c1917"
                           stroke="#ffffff"
                           strokeWidth="3.5"
                           paintOrder="stroke fill"
@@ -749,7 +749,7 @@ export default function TrendChart({
          * ------------------------------------------------------------------ */}
         {hoveredPoint && hoverIndex !== null && (
           <div
-            className="absolute top-2 -translate-x-1/2 pointer-events-none z-30 bg-[#241c15]/95 backdrop-blur-md text-white p-3.5 rounded-[9px] shadow-2xl border border-white/15 text-xs font-sans min-w-[200px]"
+            className="absolute top-2 -translate-x-1/2 pointer-events-none z-30 bg-[#1c1917]/95 backdrop-blur-md text-white p-3.5 rounded-[9px] shadow-2xl border border-white/15 text-xs font-sans min-w-[200px]"
             style={{
               // ตำแหน่งเป็น % ของความกว้างกราฟ เพื่อให้ตรงทั้งกราฟใหญ่และกราฟเล็ก
               left: `${Math.min(
@@ -758,7 +758,7 @@ export default function TrendChart({
               )}%`,
             }}
           >
-            <div className="font-bold text-[13.5px] border-b border-white/15 pb-1.5 flex items-center justify-between text-[#f7cba0]">
+            <div className="font-bold text-[13.5px] border-b border-white/15 pb-1.5 flex items-center justify-between text-[#fed7aa]">
               <span>{hoveredPoint.fullLabel}</span>
               {viewMode === "months" && (
                 <span className="text-[10px] text-white/60 font-normal">คลิกเพื่อดูแผนภูมิแท่ง</span>
@@ -774,7 +774,7 @@ export default function TrendChart({
                       <span className="w-2.5 h-2.5 rounded-full inline-block shrink-0" style={{ backgroundColor: s.color }} />
                       <span className="text-slate-200">{s.label}</span>
                     </div>
-                    <span className="font-mono font-bold" style={{ color: s.color === "#241c15" ? "#ffffff" : s.color }}>
+                    <span className="font-mono font-bold" style={{ color: s.color === "#1c1917" ? "#ffffff" : s.color }}>
                       {fmtNum(val)}
                     </span>
                   </div>
@@ -789,7 +789,7 @@ export default function TrendChart({
        * BOTTOM INTERACTIVE LEGEND
        * -------------------------------------------------------------------- */}
       {!compact && (
-      <div className="pt-3.5 border-t border-[#dfd5c8] flex flex-wrap items-center justify-between gap-3 text-xs">
+      <div className="pt-3.5 border-t border-[#e7e5e4] flex flex-wrap items-center justify-between gap-3 text-xs">
         <div className="flex flex-wrap items-center gap-2">
           {SERIES_LIST.map((s) => {
             const isVisible = visibleSeries[s.key];
@@ -804,20 +804,20 @@ export default function TrendChart({
                 className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-[7px] border text-xs font-medium transition-all duration-150 cursor-pointer ${
                   isVisible
                     ? isTotal
-                      ? "bg-[#241c15] border-[#241c15] text-white shadow-xs"
-                      : "bg-white border-[#cfc3b4] text-[#1e1915] shadow-2xs hover:bg-slate-50"
-                    : "bg-[#faf7f2] border-[#e2e8f0] text-[#574c43] opacity-60 line-through"
+                      ? "bg-[#1c1917] border-[#1c1917] text-white shadow-xs"
+                      : "bg-white border-[#d6d3d1] text-[#1c1917] shadow-2xs hover:bg-slate-50"
+                    : "bg-[#f8f7f5] border-[#e2e8f0] text-[#57534e] opacity-60 line-through"
                 }`}
                 title={`คลิกเพื่อ${isVisible ? "ซ่อน" : "แสดง"} ${s.label}`}
               >
                 <span
                   className="w-2.5 h-2.5 rounded-full shrink-0"
                   style={{
-                    backgroundColor: isVisible ? (isTotal ? "#f7cba0" : s.color) : "#94a3b8",
+                    backgroundColor: isVisible ? (isTotal ? "#fed7aa" : s.color) : "#94a3b8",
                   }}
                 />
                 <span className="font-semibold">{s.label}:</span>
-                <span className={`font-mono font-bold ${isTotal ? "text-[#f7cba0]" : "text-[#923e00]"}`}>
+                <span className={`font-mono font-bold ${isTotal ? "text-[#fed7aa]" : "text-[#9a3412]"}`}>
                   {fmtNum(sumVal)}
                 </span>
               </button>
@@ -826,7 +826,7 @@ export default function TrendChart({
         </div>
 
         <div className="text-[12px] text-[#64748b] flex items-center gap-1.5 font-normal">
-          <Info className="w-3.5 h-3.5 text-[#574c43] shrink-0" />
+          <Info className="w-3.5 h-3.5 text-[#57534e] shrink-0" />
           <span>{viewMode === "daily" ? "คลิกป้ายกำกับเพื่อเปิด/ปิดประเภทงาน หรือชี้แท่งกราฟเพื่อดูรายละเอียด" : "คลิกจุดบนกราฟเพื่อเจาะลึกเป็นแผนภูมิแท่งรายวัน"}</span>
         </div>
       </div>

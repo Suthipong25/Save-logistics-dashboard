@@ -4,24 +4,24 @@
 @tailwind utilities;
 
 :root {
-  --navy: #241c15;
-  --navy-2: #362a20;
-  --blue: #923e00;
-  --orange: #c25700;
-  --orange-hover: #a34800;
-  --orange-soft: #fff4e6;
-  --peach: #fde6cc;
-  --cream: #faf7f2;
-  --ink: #1e1915;
-  --muted: #4a4037;
-  --subtle: #574c43;
-  --line: #dfd5c8;
-  --line-strong: #cfc3b4;
-  --emerald: #0b6b53;
+  --navy: #1c1917;
+  --navy-2: #292524;
+  --blue: #c2410c;
+  --orange: #ea580c;
+  --orange-hover: #c2410c;
+  --orange-soft: #fff7ed;
+  --peach: #ffedd5;
+  --cream: #f8f7f5;
+  --ink: #1c1917;
+  --muted: #44403c;
+  --subtle: #57534e;
+  --line: #e7e5e4;
+  --line-strong: #d6d3d1;
+  --emerald: #0d7a5f;
   --emerald-soft: #ecfdf5;
-  --amber: #92400e;
+  --amber: #b45309;
   --amber-soft: #fffbeb;
-  --crimson: #b91c1c;
+  --crimson: #dc2626;
   --crimson-soft: #fef2f2;
 }
 
@@ -44,7 +44,7 @@ body {
 }
 
 ::selection {
-  background: #e6760a;
+  background: #ea580c;
   color: #ffffff;
 }
 
@@ -56,19 +56,19 @@ body {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #d8cfc3;
+  background: #d6d3d1;
   border-radius: 9999px;
   border: 2px solid transparent;
   background-clip: padding-box;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #b5a898;
+  background: #a8a29e;
   border: 2px solid transparent;
   background-clip: padding-box;
 }
 
 :focus-visible {
-  outline: 2px solid #e6760a;
+  outline: 2px solid #ea580c;
   outline-offset: 2px;
 }
 

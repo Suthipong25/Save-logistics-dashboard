@@ -257,8 +257,8 @@ export function statusMeta(job: JobRecord) {
     return {
       key: "Waiting",
       label: "Job Waiting",
-      dot: "bg-[#e6760a]",
-      badge: "bg-[#fff4e6] text-[#923e00] border-[#e6760a]/30",
+      dot: "bg-[#ea580c]",
+      badge: "bg-[#fff7ed] text-[#9a3412] border-[#fed7aa]",
     };
   return {
     key: "Control",

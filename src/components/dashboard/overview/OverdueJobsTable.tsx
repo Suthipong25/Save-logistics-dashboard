@@ -37,7 +37,7 @@ export function OverdueJobsTable({
       <div className="px-5 py-4 border-b border-slate-200/80 flex flex-wrap items-center justify-between gap-3">
         <div>
           <div className="flex items-center gap-2">
-            <h2 className="text-[16px] font-bold text-[#1e1915]">
+            <h2 className="text-[16px] font-bold text-[#1c1917]">
               รายการงานที่ต้องเร่งติดตาม
             </h2>
             <span className="text-xs px-2.5 py-0.5 rounded-full font-mono font-bold bg-rose-50 text-rose-700 border border-rose-200">
@@ -60,14 +60,14 @@ export function OverdueJobsTable({
             <button
               type="button"
               onClick={() => setMonthFilter("all")}
-              className="px-2.5 py-1.5 rounded-[6px] border border-[#cbd5e1] bg-white hover:bg-slate-50 text-[12px] font-semibold text-[#923e00] cursor-pointer shadow-2xs"
+              className="px-2.5 py-1.5 rounded-[6px] border border-[#cbd5e1] bg-white hover:bg-slate-50 text-[12px] font-semibold text-[#9a3412] cursor-pointer shadow-2xs"
             >
               ดูงานค้างทั้งระบบ ({stats.allOverdueCount})
             </button>
           )}
           <button
             onClick={() => onNavigateJobs(true)}
-            className="px-3 py-1.5 rounded-[6px] border border-[#dfd5c8] hover:bg-slate-50 text-[13px] font-semibold text-[#923e00] inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
+            className="px-3 py-1.5 rounded-[6px] border border-[#e7e5e4] hover:bg-slate-50 text-[13px] font-semibold text-[#9a3412] inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
           >
             <span>ดูตารางเต็ม</span>
             <ChevronRight className="w-4 h-4" />
@@ -78,7 +78,7 @@ export function OverdueJobsTable({
       <div className="overflow-x-auto">
         <table className="w-full text-left border-collapse">
           <thead>
-            <tr className="bg-[#faf7f2] border-b border-[#dfd5c8] text-[11.5px] font-semibold uppercase tracking-wider text-[#4a4037] whitespace-nowrap">
+            <tr className="bg-[#f8f7f5] border-b border-[#e7e5e4] text-[11.5px] font-semibold uppercase tracking-wider text-[#44403c] whitespace-nowrap">
               <th className="py-3 px-4">Job No</th>
               <th className="py-3 px-3">บริการ</th>
               <th className="py-3 px-4">ลูกค้า (Customer)</th>
@@ -88,7 +88,7 @@ export function OverdueJobsTable({
               <th className="py-3 px-4 text-center">สถานะ FWD System</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-[#dfd5c8] text-[13.5px]">
+          <tbody className="divide-y divide-[#e7e5e4] text-[13.5px]">
             {stats.exceptions.length === 0 ? (
               <tr>
                 <td colSpan={7} className="py-12 text-center text-[#64748b]">
@@ -96,7 +96,7 @@ export function OverdueJobsTable({
                     <div className="w-10 h-10 rounded-full bg-[#e6f5f0] text-[#0d7a5f] flex items-center justify-center">
                       <CheckCircle2 className="w-5 h-5" />
                     </div>
-                    <span className="font-bold text-[#1e1915] text-[14px]">
+                    <span className="font-bold text-[#1c1917] text-[14px]">
                       ไม่มีงานค้างเกินกำหนดในระบบ (งานทั้งหมดเสร็จสมบูรณ์เรียบร้อย)
                     </span>
                   </div>
@@ -128,10 +128,10 @@ export function OverdueJobsTable({
                     }}
                     className="hover:bg-[#f8fafc] transition-colors cursor-pointer group"
                   >
-                    <td className="py-3 px-4 font-mono font-bold text-[#923e00] group-hover:text-[#e6760a] whitespace-nowrap">
+                    <td className="py-3 px-4 font-mono font-bold text-[#1c1917] group-hover:text-[#ea580c] whitespace-nowrap">
                       {j.jobNo}
                       {j.joinNo && (
-                        <span className="block text-[11px] text-[#4a4037] font-normal">
+                        <span className="block text-[11px] text-[#44403c] font-normal">
                           Join: {j.joinNo}
                         </span>
                       )}
@@ -145,7 +145,7 @@ export function OverdueJobsTable({
                       </span>
                     </td>
                     <td
-                      className="py-3 px-4 max-w-[220px] truncate text-[#1e1915]"
+                      className="py-3 px-4 max-w-[220px] truncate text-[#1c1917]"
                       title={j.customer}
                     >
                       {j.customer || "—"}
@@ -153,17 +153,17 @@ export function OverdueJobsTable({
                     <td className="py-3 px-3 whitespace-nowrap font-mono text-xs">
                       {displayDate ? (
                         <div>
-                          <span className="text-[#4a4037] text-[11px] mr-1">
+                          <span className="text-[#44403c] text-[11px] mr-1">
                             {dateLabel}:
                           </span>
                           <span>{fmtDate(displayDate)}</span>
                         </div>
                       ) : (
-                        <span className="text-[#574c43]">—</span>
+                        <span className="text-[#57534e]">—</span>
                       )}
                     </td>
                     <td
-                      className="py-3 px-4 max-w-[240px] truncate text-xs text-[#4a4037]"
+                      className="py-3 px-4 max-w-[240px] truncate text-xs text-[#44403c]"
                       title={parseUpdateStatus(j.updateStatus).text || j.remark || "คลิกเพื่อเปิด Drawer ระบุสถานะ/หมายเหตุ"}
                     >
                       {(() => {
@@ -177,17 +177,17 @@ export function OverdueJobsTable({
                             {txt}
                           </span>
                         ) : (
-                          <span className="text-[#574c43] font-mono">—</span>
+                          <span className="text-[#57534e] font-mono">—</span>
                         );
                       })()}
                     </td>
                     <td className="py-3 px-3 text-right whitespace-nowrap">
                       {age !== null && age > 0 ? (
-                        <span className="inline-block px-2 py-0.5 rounded-full text-xs font-mono font-bold bg-[#fff4e6] text-[#e6760a] border border-[#f7cba0]">
+                        <span className="inline-block px-2 py-0.5 rounded-full text-xs font-mono font-bold bg-[#fff7ed] text-[#ea580c] border border-[#fed7aa]">
                           +{age} วัน
                         </span>
                       ) : (
-                        <span className="text-[#574c43] font-mono text-xs">—</span>
+                        <span className="text-[#57534e] font-mono text-xs">—</span>
                       )}
                     </td>
                     <td className="py-3 px-4 whitespace-nowrap text-xs text-center">
@@ -196,7 +196,7 @@ export function OverdueJobsTable({
                           (j.statusDetail || "").includes("Booking") || j.status === "Booking"
                             ? "bg-[#ede9fe] text-[#6d28d9] border border-[#ddd6fe]"
                             : (j.statusDetail || "").includes("Wait")
-                            ? "bg-[#fff4e6] text-[#c2410c] border border-[#f7cba0]"
+                            ? "bg-[#fff7ed] text-[#c2410c] border border-[#fed7aa]"
                             : "bg-[#e0f2fe] text-[#0369a1] border border-[#bae6fd]"
                         }`}
                       >
@@ -205,7 +205,7 @@ export function OverdueJobsTable({
                             (j.statusDetail || "").includes("Booking") || j.status === "Booking"
                               ? "bg-[#8b5cf6]"
                               : (j.statusDetail || "").includes("Wait")
-                              ? "bg-[#e6760a]"
+                              ? "bg-[#ea580c]"
                               : "bg-[#0284c7]"
                           }`}
                         />

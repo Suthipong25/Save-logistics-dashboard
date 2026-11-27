@@ -62,23 +62,23 @@ export function StagingTransportTable({
   handleConfirmApplyTransport,
 }: StagingTransportTableProps) {
   return (
-    <section className="bg-white rounded-[12px] border border-[#dfd5c8] shadow-xs overflow-hidden">
+    <section className="bg-white rounded-[12px] border border-[#e7e5e4] shadow-xs overflow-hidden">
       {/* Header Toolbar */}
-      <div className="p-4 border-b border-[#dfd5c8] flex flex-wrap items-center justify-between gap-3 bg-[#fafbfc]">
+      <div className="p-4 border-b border-[#e7e5e4] flex flex-wrap items-center justify-between gap-3 bg-[#fafbfc]">
         <div className="flex items-center gap-3">
           <div className="p-2 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200">
             <Truck className="w-5 h-5" />
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <h3 className="text-[15.5px] font-bold text-[#1e1915]">
+              <h3 className="text-[15.5px] font-bold text-[#1c1917]">
                 ตารางดูและตรวจสอบเที่ยวรถก่อนนำเข้า (Transport Staging Editor)
               </h3>
-              <span className="px-2 py-0.5 rounded-full text-xs font-mono font-bold bg-[#923e00] text-white">
+              <span className="px-2 py-0.5 rounded-full text-xs font-mono font-bold bg-[#9a3412] text-white">
                 {stagingTransport.length} รายการ
               </span>
             </div>
-            <p className="text-xs text-[#4a4037] mt-0.5">
+            <p className="text-xs text-[#44403c] mt-0.5">
               ตรวจสอบรหัสเที่ยวรถ (TS NO), งานที่ผูก (Job No), ทะเบียน และเส้นทางก่อนยืนยันนำเข้าสู่ระบบเดินรถจริง
             </p>
           </div>
@@ -87,7 +87,7 @@ export function StagingTransportTable({
         <div className="flex flex-wrap items-center gap-2.5">
           {/* Search Box */}
           <div className="relative">
-            <Search className="w-3.5 h-3.5 text-[#574c43] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <Search className="w-3.5 h-3.5 text-[#57534e] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
               aria-label="ค้นหาเที่ยวรถใน Staging"
@@ -97,7 +97,7 @@ export function StagingTransportTable({
                 setTransportQ(e.target.value);
                 setTransportPage(1);
               }}
-              className="w-56 pl-8 pr-3 h-9 rounded-lg border border-slate-200 bg-white text-xs text-slate-900 placeholder:text-[#574c43] outline-none focus:border-[#923e00] focus:ring-2 focus:ring-[#923e00]/10 transition-[border-color,box-shadow]"
+              className="w-56 pl-8 pr-3 h-9 rounded-lg border border-slate-200 bg-white text-xs text-slate-900 placeholder:text-[#57534e] outline-none focus:border-[#9a3412] focus:ring-2 focus:ring-[#9a3412]/10 transition-[border-color,box-shadow]"
             />
           </div>
 
@@ -142,8 +142,8 @@ export function StagingTransportTable({
               }}
               className={`px-2.5 py-1 rounded-[6px] transition-[background-color,color] cursor-pointer ${
                 transportFilter === "existing"
-                  ? "bg-[#923e00] text-white font-semibold"
-                  : "text-[#4a4037] hover:text-[#1e1915]"
+                  ? "bg-[#9a3412] text-white font-semibold"
+                  : "text-[#44403c] hover:text-[#1c1917]"
               }`}
             >
               ⚪ เที่ยวเดิม ({countUnchangedTransport})
@@ -157,8 +157,8 @@ export function StagingTransportTable({
               }}
               className={`px-2.5 py-1 rounded-[6px] transition-[background-color,color] cursor-pointer ${
                 transportFilter === "all"
-                  ? "bg-[#923e00] text-white font-semibold"
-                  : "text-[#4a4037] hover:text-[#1e1915]"
+                  ? "bg-[#9a3412] text-white font-semibold"
+                  : "text-[#44403c] hover:text-[#1c1917]"
               }`}
             >
               ทั้งหมด ({stagingTransport.length})
@@ -174,7 +174,7 @@ export function StagingTransportTable({
             className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold shadow-xs flex items-center gap-1.5 transition-[background-color,color] focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:outline-none cursor-pointer ${
               selectedTransportIds.size > 0
                 ? "bg-emerald-600 hover:bg-emerald-700 text-white"
-                : "bg-slate-200 text-[#574c43] cursor-not-allowed"
+                : "bg-slate-200 text-[#57534e] cursor-not-allowed"
             }`}
             title={
               selectedTransportIds.size === 0
@@ -193,7 +193,7 @@ export function StagingTransportTable({
       </div>
 
       {/* Quick Selection Bar */}
-      <div className="px-4 py-2.5 bg-slate-50/80 border-b border-[#dfd5c8] flex flex-wrap items-center justify-between gap-3 text-xs">
+      <div className="px-4 py-2.5 bg-slate-50/80 border-b border-[#e7e5e4] flex flex-wrap items-center justify-between gap-3 text-xs">
         <div className="flex items-center gap-2">
           <span className="font-semibold text-slate-700">
             เลือกแล้ว <b>{selectedTransportIds.size}</b> จาก <b>{stagingTransport.length}</b> เที่ยวรถ
@@ -236,7 +236,7 @@ export function StagingTransportTable({
       <div className="overflow-x-auto">
         <table className="w-full text-left border-collapse text-[12.5px]">
           <thead>
-            <tr className="bg-[#f0f4f8] text-[#1e1915] font-bold text-[11.5px] uppercase tracking-wider border-b border-[#dfd5c8]">
+            <tr className="bg-[#f0f4f8] text-[#1c1917] font-bold text-[11.5px] uppercase tracking-wider border-b border-[#e7e5e4]">
               <th className="p-3 w-10 text-center">
                 <span className="sr-only">เลือก</span>
               </th>
@@ -297,11 +297,11 @@ export function StagingTransportTable({
 
                   {/* TS NO */}
                   <td className="p-3">
-                    <div className="font-mono font-bold text-[13px] text-[#923e00]">
+                    <div className="font-mono font-bold text-[13px] text-[#9a3412]">
                       {t.tripNo}
                     </div>
                     {t.transportNo && t.transportNo !== t.tripNo && (
-                      <div className="text-[10.5px] font-mono text-[#574c43]">
+                      <div className="text-[10.5px] font-mono text-[#57534e]">
                         Ref: {t.transportNo}
                       </div>
                     )}
@@ -310,11 +310,11 @@ export function StagingTransportTable({
                   {/* Linked Job No */}
                   <td className="p-3">
                     {t.hasLinkedJob && t.jobNo ? (
-                      <span className="font-mono text-xs font-semibold px-2 py-0.5 rounded bg-sky-50 text-[#923e00] border border-sky-200 inline-block">
+                      <span className="font-mono text-xs font-semibold px-2 py-0.5 rounded bg-sky-50 text-[#9a3412] border border-sky-200 inline-block">
                         {t.jobNo}
                       </span>
                     ) : (
-                      <span className="text-xs text-[#574c43] font-mono italic">
+                      <span className="text-xs text-[#57534e] font-mono italic">
                         — เที่ยวรถอิสระ
                       </span>
                     )}
@@ -323,19 +323,19 @@ export function StagingTransportTable({
                   {/* Customer & Route */}
                   <td className="p-3">
                     <div
-                      className="font-semibold text-[#1e1915] max-w-[240px] truncate"
+                      className="font-semibold text-[#1c1917] max-w-[240px] truncate"
                       title={t.customer}
                     >
                       {t.customer || "—"}
                     </div>
-                    <div className="text-[11px] text-[#4a4037] flex items-center gap-1 font-mono mt-0.5">
+                    <div className="text-[11px] text-[#44403c] flex items-center gap-1 font-mono mt-0.5">
                       <span
                         className="truncate max-w-[110px]"
                         title={t.pickupLocation}
                       >
                         {t.pickupLocation || "—"}
                       </span>
-                      <span className="text-[#574c43]">➔</span>
+                      <span className="text-[#57534e]">➔</span>
                       <span
                         className="truncate max-w-[110px]"
                         title={t.deliveryLocation}
@@ -347,17 +347,17 @@ export function StagingTransportTable({
 
                   {/* Container / Truck Type */}
                   <td className="p-3">
-                    <span className="px-2 py-0.5 rounded text-xs font-medium bg-slate-100 text-[#1e1915] border border-slate-200 inline-block">
+                    <span className="px-2 py-0.5 rounded text-xs font-medium bg-slate-100 text-[#1c1917] border border-slate-200 inline-block">
                       {t.container || "—"}
                     </span>
                   </td>
 
                   {/* Transporter / Driver / Plate */}
                   <td className="p-3">
-                    <div className="text-xs text-[#1e1915]">
+                    <div className="text-xs text-[#1c1917]">
                       {t.transporter || "—"}
                     </div>
-                    <div className="text-[11px] text-[#4a4037] font-mono mt-0.5">
+                    <div className="text-[11px] text-[#44403c] font-mono mt-0.5">
                       {t.plateNo ? `ทะเบียน ${t.plateNo}` : ""}
                       {t.driverName ? ` · ${t.driverName}` : ""}
                     </div>
@@ -365,7 +365,7 @@ export function StagingTransportTable({
 
                   {/* Delivery Date */}
                   <td className="p-3">
-                    <div className="font-mono text-xs text-[#1e1915]">
+                    <div className="font-mono text-xs text-[#1c1917]">
                       {t.deliverDate || t.pickupDate || t.deliver || "—"}
                     </div>
                     {t.isDateChanged && t.dateChangeDiff && (
@@ -413,7 +413,7 @@ export function StagingTransportTable({
                         <span>พร้อมอัปเดต</span>
                       </span>
                     ) : (
-                      <span className="text-xs text-[#574c43] font-medium">
+                      <span className="text-xs text-[#57534e] font-medium">
                         ⚪ ข้อมูลเดิม
                       </span>
                     )}
@@ -426,12 +426,12 @@ export function StagingTransportTable({
       </div>
 
       {/* Table Pagination Footer */}
-      <div className="p-3.5 border-t border-[#dfd5c8] bg-[#f8fafc] flex flex-wrap items-center justify-between gap-3 text-xs text-[#4a4037]">
+      <div className="p-3.5 border-t border-[#e7e5e4] bg-[#f8fafc] flex flex-wrap items-center justify-between gap-3 text-xs text-[#44403c]">
         <div className="flex items-center gap-2">
           <span>
             แสดง <b>{pagedTransportStaging.length}</b> จาก <b>{fmtNum(filteredTransportStaging.length)}</b> เที่ยวรถ
             {filteredTransportStaging.length !== stagingTransport.length && (
-              <span className="text-[#574c43]"> (กรองจากทั้งหมด {fmtNum(stagingTransport.length)} เที่ยว)</span>
+              <span className="text-[#57534e]"> (กรองจากทั้งหมด {fmtNum(stagingTransport.length)} เที่ยว)</span>
             )}
           </span>
         </div>
@@ -447,7 +447,7 @@ export function StagingTransportTable({
                 setTransportPageSize(Number(e.target.value));
                 setTransportPage(1);
               }}
-              className="h-7 px-2 rounded border border-[#cfc3b4] bg-white text-xs outline-none focus:border-[#e6760a]"
+              className="h-7 px-2 rounded border border-[#d6d3d1] bg-white text-xs outline-none focus:border-[#ea580c]"
             >
               <option value={25}>25 รายการ</option>
               <option value={50}>50 รายการ</option>
@@ -462,7 +462,7 @@ export function StagingTransportTable({
               type="button"
               onClick={() => setTransportPage((p) => Math.max(1, p - 1))}
               disabled={safeCurrentTransportPage <= 1}
-              className="p-1 rounded border border-[#cfc3b4] bg-white hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed text-[#1e1915] transition-colors"
+              className="p-1 rounded border border-[#d6d3d1] bg-white hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed text-[#1c1917] transition-colors"
               aria-label="หน้าก่อนหน้า"
             >
               <ChevronLeft className="w-4 h-4" />
@@ -476,7 +476,7 @@ export function StagingTransportTable({
                 setTransportPage((p) => Math.min(totalTransportPages, p + 1))
               }
               disabled={safeCurrentTransportPage >= totalTransportPages}
-              className="p-1 rounded border border-[#cfc3b4] bg-white hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed text-[#1e1915] transition-colors"
+              className="p-1 rounded border border-[#d6d3d1] bg-white hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed text-[#1c1917] transition-colors"
               aria-label="หน้าถัดไป"
             >
               <ChevronRight className="w-4 h-4" />

@@ -278,20 +278,20 @@ export default function DashboardClient({
    * 7. RENDER MAIN SHELL & ROUTER
    * ========================================================================== */
   return (
-    <div className="min-h-screen grid grid-cols-1 lg:grid-cols-[260px_minmax(0,1fr)] bg-[#faf7f2] text-[#1e1915]">
+    <div className="min-h-screen grid grid-cols-1 lg:grid-cols-[260px_minmax(0,1fr)] bg-[#f8f7f5] text-[#1c1917]">
       {/* --------------------------------------------------------------------
-       * SIDEBAR NAVIGATION (Brand Warm White & Burnt-Orange Theme #e6760a)
+       * SIDEBAR NAVIGATION (Brand Warm White & Burnt-Orange Theme #ea580c)
        * -------------------------------------------------------------------- */}
       <aside
-        className={`fixed lg:sticky top-0 left-0 z-50 h-screen w-[260px] bg-white text-[#1e1915] flex flex-col justify-between border-r border-[#dfd5c8] transition-transform duration-200 ${
+        className={`fixed lg:sticky top-0 left-0 z-50 h-screen w-[260px] bg-white text-[#1c1917] flex flex-col justify-between border-r border-[#e7e5e4] transition-transform duration-200 ${
           sidebarOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
         }`}
       >
         <div className="p-5">
           {/* โลโก้และข้อมูลบริษัท SAVE LOGISTICS (THAILAND) CO., LTD. */}
-          <div className="pb-5 border-b border-[#dfd5c8]">
+          <div className="pb-5 border-b border-[#e7e5e4]">
             <div className="flex items-center justify-start">
-              <div className="rounded-xl bg-white p-1.5 border border-[#f7cba0]/60 shadow-2xs inline-flex items-center">
+              <div className="rounded-xl bg-white p-1.5 border border-[#fed7aa]/60 shadow-2xs inline-flex items-center">
                 <img
                   src="/assets/company-logo.jpg"
                   alt="Save Logistics (Thailand) Co., Ltd."
@@ -301,16 +301,16 @@ export default function DashboardClient({
                 />
               </div>
             </div>
-            <p className="text-[12px] font-semibold text-[#1e1915] truncate mt-3">
+            <p className="text-[12px] font-semibold text-[#1c1917] truncate mt-3">
               บริษัท เซฟ โลจิสติคส์ (ประเทศไทย) จำกัด
             </p>
-            <p className="text-[10.5px] font-mono text-[#574c43] truncate mt-0.5">
+            <p className="text-[10.5px] font-mono text-[#57534e] truncate mt-0.5">
               SAVE LOGISTICS (THAILAND) CO., LTD.
             </p>
           </div>
 
           {/* รายการเมนูหลัก 5 ส่วน */}
-          <div className="mt-6 mb-2 px-3 text-[11px] font-semibold uppercase tracking-wider text-[#574c43]">
+          <div className="mt-6 mb-2 px-3 text-[11px] font-semibold uppercase tracking-wider text-[#57534e]">
             ระบบปฏิบัติการ
           </div>
           <nav className="space-y-1" aria-label="เมนูหลัก">
@@ -337,15 +337,15 @@ export default function DashboardClient({
                   }}
                   className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-semibold transition-[background-color,color,border-color] duration-150 cursor-pointer ${
                     active
-                      ? "bg-[#fff4e6] text-[#923e00] border border-[#f5be88] shadow-2xs"
-                      : "text-[#4a4037] border border-transparent hover:bg-[#f5efe7] hover:text-[#1e1915]"
+                      ? "bg-[#fff7ed] text-[#9a3412] border border-[#fed7aa] shadow-2xs"
+                      : "text-[#44403c] border border-transparent hover:bg-[#f5f5f4] hover:text-[#1c1917]"
                   }`}
                   aria-current={active ? "page" : undefined}
                 >
-                  <Icon className={`w-4 h-4 shrink-0 ${active ? "text-[#e6760a]" : "text-[#574c43]"}`} />
+                  <Icon className={`w-4 h-4 shrink-0 ${active ? "text-[#ea580c]" : "text-[#57534e]"}`} />
                   <span className="truncate">{item.label}</span>
                   {active && (
-                    <span className="ml-auto w-1.5 h-1.5 rounded-full bg-[#e6760a]" />
+                    <span className="ml-auto w-1.5 h-1.5 rounded-full bg-[#ea580c]" />
                   )}
                 </button>
               );
@@ -359,20 +359,20 @@ export default function DashboardClient({
        * -------------------------------------------------------------------- */}
       <div className="min-w-0 flex flex-col">
         {/* Sticky Topbar */}
-        <header className="sticky top-0 z-30 h-[72px] bg-white border-b border-[#dfd5c8] px-4 lg:px-8 flex items-center justify-between gap-4">
+        <header className="sticky top-0 z-30 h-[72px] bg-white border-b border-[#e7e5e4] px-4 lg:px-8 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3 min-w-0">
             <button
               onClick={() => setSidebarOpen(true)}
-              className="lg:hidden p-2 rounded-lg border border-[#dfd5c8] text-[#1e1915] hover:bg-[#faf7f2] transition-colors"
+              className="lg:hidden p-2 rounded-lg border border-[#e7e5e4] text-[#1c1917] hover:bg-[#f8f7f5] transition-colors"
               aria-label="เปิดเมนู"
             >
               <Menu className="w-5 h-5" />
             </button>
             <div className="min-w-0">
-              <h1 className="text-lg lg:text-xl font-bold text-[#1e1915] tracking-tight truncate">
+              <h1 className="text-lg lg:text-xl font-bold text-[#1c1917] tracking-tight truncate">
                 {PAGE_META[page].title}
               </h1>
-              <p className="hidden sm:block text-xs text-[#574c43] truncate mt-0.5">
+              <p className="hidden sm:block text-xs text-[#57534e] truncate mt-0.5">
                 {PAGE_META[page].sub}
               </p>
             </div>
@@ -385,7 +385,7 @@ export default function DashboardClient({
               onClick={() => handleSyncNow(false)}
               disabled={isSyncing}
               aria-label="รีเฟรชข้อมูลจากไฟล์ระบบ"
-              className="h-9 px-3.5 rounded-lg bg-[#c25700] hover:bg-[#a34800] disabled:opacity-60 text-white font-semibold text-xs flex items-center gap-2 shadow-xs transition-[background-color] duration-150 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:ring-[#c25700] btn-press"
+              className="h-9 px-3.5 rounded-lg bg-[#ea580c] hover:bg-[#c2410c] disabled:opacity-60 text-white font-semibold text-xs flex items-center gap-2 shadow-xs transition-[background-color] duration-150 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:ring-[#ea580c] btn-press"
               title="ประมวลผลข้อมูลล่าสุดจากไฟล์ในเครื่อง"
             >
               <RefreshCw
@@ -399,7 +399,7 @@ export default function DashboardClient({
               href="/api/export"
               download="2026_Booking_Report_Latest.xlsx"
               aria-label="ดาวน์โหลดไฟล์ 2026 Booking Report ล่าสุดเพื่อนำไปอัปเดตบน SharePoint"
-              className="hidden sm:flex items-center gap-1.5 h-9 px-3 rounded-lg border border-[#e2d9cd] bg-white hover:bg-[#faf7f2] text-xs font-semibold text-[#4a4037] transition-[background-color,border-color] duration-150 shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:ring-[#0d7a5f] btn-press shadow-2xs"
+              className="hidden sm:flex items-center gap-1.5 h-9 px-3 rounded-lg border border-[#e2d9cd] bg-white hover:bg-[#f8f7f5] text-xs font-semibold text-[#44403c] transition-[background-color,border-color] duration-150 shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:ring-[#0d7a5f] btn-press shadow-2xs"
               title="ดาวน์โหลดไฟล์ 2026 Booking Report ล่าสุดเพื่อนำไปอัปเดตบน SharePoint"
             >
               <FileSpreadsheet className="w-4 h-4 text-[#0d7a5f]" />
@@ -411,14 +411,14 @@ export default function DashboardClient({
               type="button"
               onClick={() => setPage("upload")}
               aria-label="เปิดหน้าต่างอัปโหลดไฟล์ FWD และใบขน"
-              className={`h-9 px-3 rounded-lg border text-xs font-semibold flex items-center gap-1.5 transition-[background-color,border-color,color] duration-150 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:ring-[#e6760a] btn-press ${
+              className={`h-9 px-3 rounded-lg border text-xs font-semibold flex items-center gap-1.5 transition-[background-color,border-color,color] duration-150 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:ring-[#ea580c] btn-press ${
                 page === "upload"
-                  ? "bg-[#241c15] border-[#241c15] text-white shadow-xs"
-                  : "bg-white border-[#e2d9cd] hover:bg-[#faf7f2] text-[#4a4037] shadow-2xs"
+                  ? "bg-[#1c1917] border-[#1c1917] text-white shadow-xs"
+                  : "bg-white border-[#e2d9cd] hover:bg-[#f8f7f5] text-[#44403c] shadow-2xs"
               }`}
               title="โยนไฟล์รายงาน FWD เพื่ออัปเดตอัตโนมัติ"
             >
-              <UploadCloud className="w-4 h-4 text-[#e6760a]" />
+              <UploadCloud className="w-4 h-4 text-[#ea580c]" />
               <span>อัปโหลด FWD</span>
             </button>
           </div>
@@ -524,12 +524,12 @@ export default function DashboardClient({
         key={toastMsg}
         role="status"
         aria-live="polite"
-        className="fixed bottom-5 right-5 z-50 bg-[#241c15] text-white pl-4 pr-5 py-3 rounded-[10px] shadow-2xl border border-white/15 flex items-center gap-2.5 text-[13.5px] animate-toast-in overflow-hidden"
+        className="fixed bottom-5 right-5 z-50 bg-[#1c1917] text-white pl-4 pr-5 py-3 rounded-[10px] shadow-2xl border border-white/15 flex items-center gap-2.5 text-[13.5px] animate-toast-in overflow-hidden"
       >
-        <span className="w-2.5 h-2.5 rounded-full bg-[#e6760a] animate-pulse shrink-0" />
+        <span className="w-2.5 h-2.5 rounded-full bg-[#ea580c] animate-pulse shrink-0" />
         <span className="font-medium">{toastMsg}</span>
         <div className="absolute bottom-0 left-0 right-0 h-[2.5px] bg-white/10 overflow-hidden">
-          <div className="h-full bg-[#e6760a] animate-toast-progress" />
+          <div className="h-full bg-[#ea580c] animate-toast-progress" />
         </div>
       </div>
     )}

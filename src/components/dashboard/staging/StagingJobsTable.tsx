@@ -102,13 +102,13 @@ export function StagingJobsTable({
       {/* Header Toolbar */}
       <div className="p-4 border-b border-slate-200/80 flex flex-wrap items-center justify-between gap-3 bg-[#fafbfc]">
         <div className="flex items-center gap-2.5">
-          <div className="p-1.5 rounded-lg bg-sky-50 text-[#923e00] border border-sky-200/70">
+          <div className="p-1.5 rounded-lg bg-sky-50 text-[#9a3412] border border-sky-200/70">
             <FileSpreadsheet className="w-4 h-4" />
           </div>
           <h3 className="text-[15px] font-bold text-slate-900 tracking-tight">
             ตารางดูและแก้ไขข้อมูลก่อนนำเข้า (Staging Editor)
           </h3>
-          <span className="text-xs px-2.5 py-0.5 rounded-full bg-[#241c15] text-white font-mono font-semibold">
+          <span className="text-xs px-2.5 py-0.5 rounded-full bg-[#1c1917] text-white font-mono font-semibold">
             {fmtNum(filteredStaging.length)} รายการ
           </span>
           {editingId && (
@@ -121,7 +121,7 @@ export function StagingJobsTable({
         <div className="flex flex-wrap items-center gap-2.5">
           {/* Search box */}
           <div className="relative w-full sm:w-[220px]">
-            <Search className="w-3.5 h-3.5 text-[#574c43] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <Search className="w-3.5 h-3.5 text-[#57534e] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="search"
               aria-label="ค้นหาตาม Job No, ลูกค้า หรือเลขที่ใบขน"
@@ -131,7 +131,7 @@ export function StagingJobsTable({
                 setCurrentPage(1);
               }}
               placeholder="ค้นหา Job, ลูกค้า, ใบขน..."
-              className="w-full h-9 pl-8 pr-3 rounded-lg border border-slate-200 text-xs bg-white text-slate-900 placeholder:text-[#574c43] outline-none focus:border-[#923e00] focus:ring-2 focus:ring-[#923e00]/10 transition-[border-color,box-shadow]"
+              className="w-full h-9 pl-8 pr-3 rounded-lg border border-slate-200 text-xs bg-white text-slate-900 placeholder:text-[#57534e] outline-none focus:border-[#9a3412] focus:ring-2 focus:ring-[#9a3412]/10 transition-[border-color,box-shadow]"
             />
           </div>
 
@@ -190,7 +190,7 @@ export function StagingJobsTable({
               }}
               className={`px-3 py-1.5 rounded-[6px] font-medium transition-[background-color,color,box-shadow] duration-150 cursor-pointer ${
                 previewFilter === "unchanged"
-                  ? "bg-[#241c15] text-white shadow-xs font-semibold"
+                  ? "bg-[#1c1917] text-white shadow-xs font-semibold"
                   : "text-slate-600 hover:text-slate-900 hover:bg-white/60"
               }`}
             >
@@ -204,7 +204,7 @@ export function StagingJobsTable({
               }}
               className={`px-3 py-1.5 rounded-[6px] font-medium transition-[background-color,color,box-shadow] duration-150 cursor-pointer flex items-center gap-1.5 ${
                 previewFilter === "locked_old"
-                  ? "bg-[#241c15] text-white shadow-xs font-semibold"
+                  ? "bg-[#1c1917] text-white shadow-xs font-semibold"
                   : "text-slate-600 hover:text-slate-900 hover:bg-white/60"
               }`}
             >
@@ -219,7 +219,7 @@ export function StagingJobsTable({
               }}
               className={`px-3 py-1.5 rounded-[6px] font-medium transition-[background-color,color,box-shadow] duration-150 cursor-pointer ${
                 previewFilter === "all"
-                  ? "bg-[#241c15] text-white shadow-xs font-semibold"
+                  ? "bg-[#1c1917] text-white shadow-xs font-semibold"
                   : "text-slate-600 hover:text-slate-900 hover:bg-white/60"
               }`}
             >
@@ -246,7 +246,7 @@ export function StagingJobsTable({
             className={`h-9 px-3.5 rounded-lg text-xs font-semibold shadow-xs flex items-center gap-1.5 transition-[background-color,color] duration-150 cursor-pointer ${
               countActionable > 0 && selectedIds.size > 0
                 ? "bg-emerald-600 hover:bg-emerald-700 text-white"
-                : "bg-slate-200 text-[#574c43] cursor-not-allowed"
+                : "bg-slate-200 text-[#57534e] cursor-not-allowed"
             }`}
             title={
               countActionable === 0
@@ -367,7 +367,7 @@ export function StagingJobsTable({
                   key={r.id || idx}
                   className={
                     isEditing
-                      ? "bg-[#fff8f2] border-y-2 border-[#e6760a]/50 transition-colors"
+                      ? "bg-[#fff8f2] border-y-2 border-[#ea580c]/50 transition-colors"
                       : selectedIds.has(r.id)
                       ? "hover:bg-[#f8fafc] transition-colors"
                       : "opacity-60 bg-slate-50/50 hover:bg-slate-100/50 transition-colors"
@@ -385,7 +385,7 @@ export function StagingJobsTable({
                       />
                     ) : r.actionType === "update" ? (
                       <span
-                        className="inline-block text-[11px] font-mono text-[#574c43] bg-slate-100/90 px-1.5 py-0.5 rounded border border-slate-200/70 cursor-not-allowed select-none"
+                        className="inline-block text-[11px] font-mono text-[#57534e] bg-slate-100/90 px-1.5 py-0.5 rounded border border-slate-200/70 cursor-not-allowed select-none"
                         title="งานนี้มีในระบบแล้วและไม่มีข้อมูลใบขนหรือกำหนดการเปลี่ยนแปลง"
                       >
                         ข้าม
@@ -403,7 +403,7 @@ export function StagingJobsTable({
                       </span>
                     ) : (
                       <span
-                        className="inline-block text-[11px] font-mono text-[#574c43] bg-slate-100/90 px-1.5 py-0.5 rounded border border-slate-200/70 cursor-not-allowed select-none"
+                        className="inline-block text-[11px] font-mono text-[#57534e] bg-slate-100/90 px-1.5 py-0.5 rounded border border-slate-200/70 cursor-not-allowed select-none"
                         title="งานว่างเปล่า ไม่มีข้อมูลตู้/สินค้า — ข้ามอัตโนมัติ"
                       >
                         ข้าม
@@ -475,7 +475,7 @@ export function StagingJobsTable({
                   </td>
 
                   {/* 2. Job No */}
-                  <td className="py-2.5 px-3 font-mono font-semibold text-[#923e00] whitespace-nowrap align-middle">
+                  <td className="py-2.5 px-3 font-mono font-semibold text-[#1c1917] whitespace-nowrap align-middle">
                     {isEditing ? (
                       <input
                         type="text"
@@ -487,7 +487,7 @@ export function StagingJobsTable({
                             jobNo: e.target.value.toUpperCase(),
                           }))
                         }
-                        className="w-28 h-8 px-2 rounded border border-[#e6760a] font-mono text-xs font-bold uppercase focus:ring-2 focus:ring-[#e6760a]/20 outline-none bg-white"
+                        className="w-28 h-8 px-2 rounded border border-[#ea580c] font-mono text-xs font-bold uppercase focus:ring-2 focus:ring-[#ea580c]/20 outline-none bg-white"
                         placeholder="เช่น SI26100013"
                       />
                     ) : (
@@ -500,7 +500,7 @@ export function StagingJobsTable({
                           )}
                         </div>
                         {r.joinNo && (
-                          <div className="text-[10.5px] font-normal text-[#574c43]">
+                          <div className="text-[10.5px] font-normal text-[#57534e]">
                             Join: {r.joinNo}
                           </div>
                         )}
@@ -521,7 +521,7 @@ export function StagingJobsTable({
                             customer: e.target.value,
                           }))
                         }
-                        className="w-full h-8 px-2 rounded border border-[#cfc3b4] text-xs focus:border-[#e6760a] focus:ring-2 focus:ring-[#e6760a]/20 outline-none bg-white"
+                        className="w-full h-8 px-2 rounded border border-[#d6d3d1] text-xs focus:border-[#ea580c] focus:ring-2 focus:ring-[#ea580c]/20 outline-none bg-white"
                         placeholder="ชื่อบริษัทลูกค้า..."
                       />
                     ) : (
@@ -547,7 +547,7 @@ export function StagingJobsTable({
                             declarationNo: e.target.value.toUpperCase(),
                           }))
                         }
-                        className="w-32 h-8 px-2 rounded border border-[#cfc3b4] font-mono text-xs uppercase focus:border-[#e6760a] focus:ring-2 focus:ring-[#e6760a]/20 outline-none bg-white"
+                        className="w-32 h-8 px-2 rounded border border-[#d6d3d1] font-mono text-xs uppercase focus:border-[#ea580c] focus:ring-2 focus:ring-[#ea580c]/20 outline-none bg-white"
                         placeholder="A0..."
                       />
                     ) : r.declarationNo ? (
@@ -570,7 +570,7 @@ export function StagingJobsTable({
                   </td>
 
                   {/* 5. Invoice No */}
-                  <td className="py-2.5 px-3 font-mono text-xs whitespace-nowrap text-[#4a4037] align-middle">
+                  <td className="py-2.5 px-3 font-mono text-xs whitespace-nowrap text-[#44403c] align-middle">
                     {isEditing ? (
                       <input
                         type="text"
@@ -582,7 +582,7 @@ export function StagingJobsTable({
                             invoiceNo: e.target.value,
                           }))
                         }
-                        className="w-28 h-8 px-2 rounded border border-[#cfc3b4] font-mono text-xs focus:border-[#e6760a] focus:ring-2 focus:ring-[#e6760a]/20 outline-none bg-white"
+                        className="w-28 h-8 px-2 rounded border border-[#d6d3d1] font-mono text-xs focus:border-[#ea580c] focus:ring-2 focus:ring-[#ea580c]/20 outline-none bg-white"
                         placeholder="INV..."
                       />
                     ) : (
@@ -602,7 +602,7 @@ export function StagingJobsTable({
                             customsStatus: e.target.value || null,
                           }))
                         }
-                        className="h-8 px-2 rounded border border-[#cfc3b4] text-xs bg-white focus:border-[#e6760a] focus:ring-2 focus:ring-[#e6760a]/20 outline-none"
+                        className="h-8 px-2 rounded border border-[#d6d3d1] text-xs bg-white focus:border-[#ea580c] focus:ring-2 focus:ring-[#ea580c]/20 outline-none"
                       >
                         <option value="">— ไม่มีสถานะ —</option>
                         <option value="0109">0109 · ร่างใบขน</option>
@@ -619,7 +619,7 @@ export function StagingJobsTable({
                             ? "bg-[#e0e7ff] text-[#4338ca]"
                             : r.customsStatus === "0209"
                             ? "bg-[#e0f2fe] text-[#0369a1]"
-                            : "bg-[#fff4e6] text-[#db5610]"
+                            : "bg-[#fff7ed] text-[#db5610]"
                         }`}
                       >
                         {r.customsStatus === "0409"
@@ -636,7 +636,7 @@ export function StagingJobsTable({
                   </td>
 
                   {/* 7. FWD Details */}
-                  <td className="py-2.5 px-3 text-[11.5px] text-[#4a4037] align-middle min-w-[200px]">
+                  <td className="py-2.5 px-3 text-[11.5px] text-[#44403c] align-middle min-w-[200px]">
                     {isEditing ? (
                       <div className="grid grid-cols-2 gap-1.5">
                         <input
@@ -650,7 +650,7 @@ export function StagingJobsTable({
                             }))
                           }
                           placeholder="ตู้สินค้า..."
-                          className="h-7 px-1.5 rounded border border-[#cfc3b4] text-[11px] bg-white outline-none focus:border-[#e6760a]"
+                          className="h-7 px-1.5 rounded border border-[#d6d3d1] text-[11px] bg-white outline-none focus:border-[#ea580c]"
                         />
                         <input
                           type="text"
@@ -663,7 +663,7 @@ export function StagingJobsTable({
                             }))
                           }
                           placeholder="CS..."
-                          className="h-7 px-1.5 rounded border border-[#cfc3b4] text-[11px] bg-white outline-none focus:border-[#e6760a]"
+                          className="h-7 px-1.5 rounded border border-[#d6d3d1] text-[11px] bg-white outline-none focus:border-[#ea580c]"
                         />
                         <input
                           type="number"
@@ -679,7 +679,7 @@ export function StagingJobsTable({
                             }))
                           }
                           placeholder="G.W. (kg)"
-                          className="h-7 px-1.5 rounded border border-[#cfc3b4] text-[11px] bg-white outline-none focus:border-[#e6760a]"
+                          className="h-7 px-1.5 rounded border border-[#d6d3d1] text-[11px] bg-white outline-none focus:border-[#ea580c]"
                         />
                         <input
                           type="number"
@@ -695,7 +695,7 @@ export function StagingJobsTable({
                             }))
                           }
                           placeholder="CBM"
-                          className="h-7 px-1.5 rounded border border-[#cfc3b4] text-[11px] bg-white outline-none focus:border-[#e6760a]"
+                          className="h-7 px-1.5 rounded border border-[#d6d3d1] text-[11px] bg-white outline-none focus:border-[#ea580c]"
                         />
                       </div>
                     ) : r.containerType ||
@@ -724,7 +724,7 @@ export function StagingJobsTable({
                   </td>
 
                   {/* 8. Dates (ETD / ETA / Schedule) */}
-                  <td className="py-2.5 px-3 font-mono text-xs whitespace-nowrap text-[#4a4037] align-middle">
+                  <td className="py-2.5 px-3 font-mono text-xs whitespace-nowrap text-[#44403c] align-middle">
                     {isEditing ? (
                       <div className="flex flex-col gap-1">
                         <input
@@ -737,7 +737,7 @@ export function StagingJobsTable({
                               etd: e.target.value,
                             }))
                           }
-                          className="h-7 px-2 rounded border border-[#cfc3b4] text-xs font-mono bg-white outline-none focus:border-[#e6760a]"
+                          className="h-7 px-2 rounded border border-[#d6d3d1] text-xs font-mono bg-white outline-none focus:border-[#ea580c]"
                         />
                         <input
                           type="date"
@@ -749,7 +749,7 @@ export function StagingJobsTable({
                               eta: e.target.value,
                             }))
                           }
-                          className="h-7 px-2 rounded border border-[#cfc3b4] text-xs font-mono bg-white outline-none focus:border-[#e6760a]"
+                          className="h-7 px-2 rounded border border-[#d6d3d1] text-xs font-mono bg-white outline-none focus:border-[#ea580c]"
                         />
                       </div>
                     ) : (
@@ -800,7 +800,7 @@ export function StagingJobsTable({
                   {/* 9. Validation */}
                   <td className="py-2.5 px-3 whitespace-nowrap align-middle">
                     {isEditing ? (
-                      <span className="text-[#e6760a] text-[11px] font-semibold">
+                      <span className="text-[#ea580c] text-[11px] font-semibold">
                         กำลังแก้ไข
                       </span>
                     ) : r.validationStatus === "valid" ? (
@@ -834,7 +834,7 @@ export function StagingJobsTable({
                         <button
                           type="button"
                           onClick={handleCancelEdit}
-                          className="px-2 py-1.5 rounded-[5px] border border-[#cfc3b4] bg-white hover:bg-slate-100 text-[#4a4037] text-xs inline-flex items-center gap-1 transition-colors cursor-pointer"
+                          className="px-2 py-1.5 rounded-[5px] border border-[#d6d3d1] bg-white hover:bg-slate-100 text-[#44403c] text-xs inline-flex items-center gap-1 transition-colors cursor-pointer"
                           title="ยกเลิกการแก้ไข"
                         >
                           <X className="w-3.5 h-3.5" />
@@ -846,7 +846,7 @@ export function StagingJobsTable({
                         <button
                           type="button"
                           onClick={() => handleStartEdit(r)}
-                          className="px-2 py-1 rounded-[5px] border border-[#cfc3b4] bg-white hover:bg-[#faf7f2] text-[#923e00] hover:text-[#e6760a] text-xs font-medium inline-flex items-center gap-1 transition-colors cursor-pointer"
+                          className="px-2 py-1 rounded-[5px] border border-[#d6d3d1] bg-white hover:bg-[#f8f7f5] text-[#9a3412] hover:text-[#ea580c] text-xs font-medium inline-flex items-center gap-1 transition-colors cursor-pointer"
                           title="แก้ไขข้อมูลแถวนี้"
                         >
                           <Pencil className="w-3 h-3" />
@@ -855,7 +855,7 @@ export function StagingJobsTable({
                         <button
                           type="button"
                           onClick={() => handleDeleteRow(r.id)}
-                          className="p-1 rounded-[5px] border border-[#cfc3b4] bg-white hover:bg-red-50 text-[#574c43] hover:text-red-600 transition-colors cursor-pointer"
+                          className="p-1 rounded-[5px] border border-[#d6d3d1] bg-white hover:bg-red-50 text-[#57534e] hover:text-red-600 transition-colors cursor-pointer"
                           title="ลบแถวนี้ออกจาก Staging"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
@@ -871,12 +871,12 @@ export function StagingJobsTable({
       </div>
 
       {/* Table Pagination Footer */}
-      <div className="p-3.5 border-t border-[#dfd5c8] bg-[#f8fafc] flex flex-wrap items-center justify-between gap-3 text-xs text-[#4a4037]">
+      <div className="p-3.5 border-t border-[#e7e5e4] bg-[#f8fafc] flex flex-wrap items-center justify-between gap-3 text-xs text-[#44403c]">
         <div className="flex items-center gap-2">
           <span>
             แสดง <b>{pagedStaging.length}</b> จาก <b>{fmtNum(filteredStaging.length)}</b> รายการ
             {filteredStaging.length !== stagingData.length && (
-              <span className="text-[#574c43]"> (กรองจากทั้งหมด {fmtNum(stagingData.length)} งาน)</span>
+              <span className="text-[#57534e]"> (กรองจากทั้งหมด {fmtNum(stagingData.length)} งาน)</span>
             )}
           </span>
         </div>
@@ -892,7 +892,7 @@ export function StagingJobsTable({
                 setPageSize(Number(e.target.value));
                 setCurrentPage(1);
               }}
-              className="h-7 px-2 rounded border border-[#cfc3b4] bg-white text-xs outline-none focus:border-[#e6760a]"
+              className="h-7 px-2 rounded border border-[#d6d3d1] bg-white text-xs outline-none focus:border-[#ea580c]"
             >
               <option value={25}>25 รายการ</option>
               <option value={50}>50 รายการ</option>
@@ -907,7 +907,7 @@ export function StagingJobsTable({
               type="button"
               onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
               disabled={safeCurrentPage <= 1}
-              className="p-1 rounded border border-[#cfc3b4] bg-white hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed text-[#1e1915] transition-colors"
+              className="p-1 rounded border border-[#d6d3d1] bg-white hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed text-[#1c1917] transition-colors"
               aria-label="หน้าก่อนหน้า"
             >
               <ChevronLeft className="w-4 h-4" />
@@ -919,7 +919,7 @@ export function StagingJobsTable({
               type="button"
               onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
               disabled={safeCurrentPage >= totalPages}
-              className="p-1 rounded border border-[#cfc3b4] bg-white hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed text-[#1e1915] transition-colors"
+              className="p-1 rounded border border-[#d6d3d1] bg-white hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed text-[#1c1917] transition-colors"
               aria-label="หน้าถัดไป"
             >
               <ChevronRight className="w-4 h-4" />

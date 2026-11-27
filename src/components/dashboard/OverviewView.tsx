@@ -43,7 +43,7 @@ import {
 const STAGE_CHARTS: { key: JobStage; label: string; color: string }[] = [
   { key: "Booking", label: "Job Booking Request", color: "#8b5cf6" },
   { key: "Control", label: "Job Control", color: "#0284c7" },
-  { key: "Waiting", label: "Job Waiting", color: "#e6760a" },
+  { key: "Waiting", label: "Job Waiting", color: "#ea580c" },
   { key: "Completed", label: "Job Complete", color: "#0d7a5f" },
 ];
 
@@ -115,8 +115,8 @@ export default function OverviewView({
 
     // 1.4 สร้างรายการ 6 หมวดบริการ
     const matrixDefs = [
-      { key: "SEA Import", name: "SEA Import", code: "SEA-IMP", color: "#923e00", isTransport: false },
-      { key: "SEA Export", name: "SEA Export", code: "SEA-EXP", color: "#e6760a", isTransport: false },
+      { key: "SEA Import", name: "SEA Import", code: "SEA-IMP", color: "#9a3412", isTransport: false },
+      { key: "SEA Export", name: "SEA Export", code: "SEA-EXP", color: "#ea580c", isTransport: false },
       { key: "AIR Import", name: "AIR Import", code: "AIR-IMP", color: "#0d7a5f", isTransport: false },
       { key: "AIR Export", name: "AIR Export", code: "AIR-EXP", color: "#5288b6", isTransport: false },
       { key: "Transport",  name: "Transport",  code: "TRN",     color: "#d97706", isTransport: true },
@@ -331,7 +331,7 @@ export default function OverviewView({
       <div className="bg-white rounded-xl border border-slate-200/90 p-3.5 px-5 flex flex-wrap items-center justify-between gap-3 shadow-xs">
         <div className="flex flex-wrap items-center gap-3">
           <div className="flex items-center gap-2 text-slate-700 font-semibold text-xs tracking-wide uppercase">
-            <Calendar className="w-4 h-4 text-[#e6760a]" />
+            <Calendar className="w-4 h-4 text-[#ea580c]" />
             <span>รอบเดือนปฏิบัติการ:</span>
           </div>
 
@@ -350,7 +350,7 @@ export default function OverviewView({
                   onClick={() => setMonthFilter(opt.key)}
                   className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-[background-color,color,box-shadow] duration-150 cursor-pointer ${
                     active
-                      ? "bg-[#1e1915] text-white shadow-xs"
+                      ? "bg-[#1c1917] text-white shadow-xs"
                       : "bg-slate-100 hover:bg-slate-200 text-slate-700"
                   }`}
                 >
@@ -382,14 +382,14 @@ export default function OverviewView({
       <section className="bg-white rounded-xl border border-slate-200/90 p-5 lg:p-6 flex flex-col shadow-xs">
         <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
           <div>
-            <h2 className="text-[16px] font-bold text-[#1e1915]">
+            <h2 className="text-[16px] font-bold text-[#1c1917]">
               ภาพรวมปริมาณงานรายวัน (Daily Overall Trend — ทุกวัน วันที่ 1–31)
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
               ปริมาณงานรวมทุกสถานะในแต่ละวัน แยกสีตามประเภทบริการ (SEA Import, SEA Export, AIR Import, AIR Export, Transport, Freight) · สลับดูรายเดือนได้
             </p>
           </div>
-          <span className="text-xs font-mono font-semibold text-[#923e00] bg-[#eaf4fc] px-2.5 py-1 rounded-md border border-[#923e00]/15">
+          <span className="text-xs font-mono font-semibold text-[#1c1917] bg-[#eaf4fc] px-2.5 py-1 rounded-md border border-[#9a3412]/15">
             รอบเดือน: {fmtMonth(activeTargetMonth)}
           </span>
         </div>
@@ -406,7 +406,7 @@ export default function OverviewView({
       <section className="bg-white rounded-xl border border-slate-200/90 p-5 lg:p-6 flex flex-col shadow-xs">
         <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h2 className="text-[16px] font-bold text-[#1e1915]">
+            <h2 className="text-[16px] font-bold text-[#1c1917]">
               แนวโน้มปริมาณงานตามสถานะ 2026
             </h2>
             <p className="text-xs text-slate-500 mt-1">

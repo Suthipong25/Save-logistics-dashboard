@@ -40,7 +40,7 @@ export function ServiceBreakdown({ monthFilter, stats }: ServiceBreakdownProps) 
       <div className="px-5 py-4 border-b border-slate-200/80 flex flex-wrap items-center justify-between gap-3 bg-white">
         <div>
           <div className="flex items-center gap-2.5">
-            <h2 className="text-[16px] font-bold text-[#1e1915]">
+            <h2 className="text-[16px] font-bold text-[#1c1917]">
               สัดส่วนบริการขนส่งสินค้า
             </h2>
             <span className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 border border-slate-200">
@@ -56,7 +56,7 @@ export function ServiceBreakdown({ monthFilter, stats }: ServiceBreakdownProps) 
 
         <div className="flex items-center gap-4">
           <div className="text-right">
-            <span className="font-extrabold font-mono text-[17px] text-[#1e1915] tabular-nums">
+            <span className="font-extrabold font-mono text-[17px] text-[#1c1917] tabular-nums">
               {fmtNum(stats.matrixTotals.total)}
             </span>
             <span className="text-xs text-slate-500 ml-1">
@@ -71,7 +71,7 @@ export function ServiceBreakdown({ monthFilter, stats }: ServiceBreakdownProps) 
               onClick={() => setServiceViewMode("bars")}
               className={`px-3 py-1 rounded-md font-semibold transition-[background-color,color,box-shadow] duration-150 flex items-center gap-1.5 cursor-pointer ${
                 serviceViewMode === "bars"
-                  ? "bg-white text-[#1e1915] shadow-xs"
+                  ? "bg-white text-[#1c1917] shadow-xs"
                   : "text-slate-600 hover:text-slate-900"
               }`}
               aria-label="แสดงแบบแถบสัดส่วน Bars"
@@ -83,7 +83,7 @@ export function ServiceBreakdown({ monthFilter, stats }: ServiceBreakdownProps) 
               onClick={() => setServiceViewMode("matrix")}
               className={`px-3 py-1 rounded-md font-semibold transition-[background-color,color,box-shadow] duration-150 flex items-center gap-1.5 cursor-pointer ${
                 serviceViewMode === "matrix"
-                  ? "bg-white text-[#1e1915] shadow-xs"
+                  ? "bg-white text-[#1c1917] shadow-xs"
                   : "text-slate-600 hover:text-slate-900"
               }`}
               aria-label="แสดงแบบตารางสรุป Matrix"
@@ -99,11 +99,11 @@ export function ServiceBreakdown({ monthFilter, stats }: ServiceBreakdownProps) 
         <div className="overflow-x-auto flex-1 flex flex-col justify-between">
           <table className="w-full border-collapse text-left text-[13px]">
             <thead>
-              <tr className="border-b border-[#e2e8f0] bg-[#f8fafc] text-[12px] font-bold text-[#4a4037]">
-                <th scope="col" className="py-2.5 px-4 font-semibold text-[#1e1915]">
+              <tr className="border-b border-[#e2e8f0] bg-[#f8fafc] text-[12px] font-bold text-[#44403c]">
+                <th scope="col" className="py-2.5 px-4 font-semibold text-[#1c1917]">
                   ประเภทบริการ (Service)
                 </th>
-                <th scope="col" className="py-2.5 px-3 text-right font-bold text-[#1e1915]">
+                <th scope="col" className="py-2.5 px-3 text-right font-bold text-[#1c1917]">
                   Total
                 </th>
                 <th scope="col" className="py-2.5 px-3 text-right font-bold text-[#6d28d9]">
@@ -132,7 +132,7 @@ export function ServiceBreakdown({ monthFilter, stats }: ServiceBreakdownProps) 
                         className="w-2.5 h-2.5 rounded-full shrink-0"
                         style={{ backgroundColor: row.color }}
                       />
-                      <span className="font-bold text-[#1e1915] text-[13.5px]">
+                      <span className="font-bold text-[#1c1917] text-[13.5px]">
                         {row.name}
                       </span>
                       <span className="font-mono text-[10.5px] px-1.5 py-0.2 rounded bg-slate-100 text-[#64748b] border border-slate-200">
@@ -141,7 +141,7 @@ export function ServiceBreakdown({ monthFilter, stats }: ServiceBreakdownProps) 
                     </div>
                   </td>
                   <td className="py-2.5 px-3 text-right whitespace-nowrap">
-                    <span className="font-extrabold text-[15px] text-[#1e1915] font-mono tabular-nums">
+                    <span className="font-extrabold text-[15px] text-[#1c1917] font-mono tabular-nums">
                       {fmtNum(row.total)}
                     </span>
                   </td>
@@ -150,7 +150,7 @@ export function ServiceBreakdown({ monthFilter, stats }: ServiceBreakdownProps) 
                       className={`inline-block min-w-[38px] text-center px-2 py-0.5 rounded-md font-bold text-[13px] font-mono tabular-nums ${
                         row.booking > 0
                           ? "bg-[#ede9fe] text-[#6d28d9] border border-[#ddd6fe]"
-                          : "text-[#574c43]"
+                          : "text-[#57534e]"
                       }`}
                     >
                       {fmtNum(row.booking)}
@@ -161,7 +161,7 @@ export function ServiceBreakdown({ monthFilter, stats }: ServiceBreakdownProps) 
                       className={`inline-block min-w-[38px] text-center px-2 py-0.5 rounded-md font-bold text-[13px] font-mono tabular-nums ${
                         row.control > 0
                           ? "bg-[#e0f2fe] text-[#0369a1] border border-[#bae6fd]"
-                          : "text-[#574c43]"
+                          : "text-[#57534e]"
                       }`}
                     >
                       {fmtNum(row.control)}
@@ -171,8 +171,8 @@ export function ServiceBreakdown({ monthFilter, stats }: ServiceBreakdownProps) 
                     <span
                       className={`inline-block min-w-[38px] text-center px-2 py-0.5 rounded-md font-bold text-[13px] font-mono tabular-nums ${
                         row.waiting > 0
-                          ? "bg-[#fff4e6] text-[#c2410c] border border-[#f7cba0]"
-                          : "text-[#574c43]"
+                          ? "bg-[#fff7ed] text-[#c2410c] border border-[#fed7aa]"
+                          : "text-[#57534e]"
                       }`}
                     >
                       {fmtNum(row.waiting)}
@@ -183,7 +183,7 @@ export function ServiceBreakdown({ monthFilter, stats }: ServiceBreakdownProps) 
                       className={`inline-block min-w-[38px] text-center px-2 py-0.5 rounded-md font-bold text-[13px] font-mono tabular-nums ${
                         row.completed > 0
                           ? "bg-[#e6f5f0] text-[#0d7a5f] border border-[#bbf0df]"
-                          : "text-[#574c43]"
+                          : "text-[#57534e]"
                       }`}
                     >
                       {fmtNum(row.completed)}
@@ -194,10 +194,10 @@ export function ServiceBreakdown({ monthFilter, stats }: ServiceBreakdownProps) 
             </tbody>
             <tfoot>
               <tr className="border-t-2 border-[#cbd5e1] bg-[#f8fafc] font-bold">
-                <td className="py-3 px-4 text-[#1e1915] font-extrabold text-[13.5px]">
+                <td className="py-3 px-4 text-[#1c1917] font-extrabold text-[13.5px]">
                   รวมทั้งหมด (Total)
                 </td>
-                <td className="py-3 px-3 text-right text-[#1e1915] font-extrabold text-[16px] font-mono tabular-nums">
+                <td className="py-3 px-3 text-right text-[#1c1917] font-extrabold text-[16px] font-mono tabular-nums">
                   {fmtNum(stats.matrixTotals.total)}
                 </td>
                 <td className="py-3 px-3 text-right font-extrabold text-[14px] font-mono tabular-nums text-[#6d28d9]">
@@ -216,7 +216,7 @@ export function ServiceBreakdown({ monthFilter, stats }: ServiceBreakdownProps) 
             </tfoot>
           </table>
 
-          <div className="p-3 border-t border-[#dfd5c8] bg-[#fafafa] flex flex-wrap items-center justify-between text-[11.5px] text-[#64748b]">
+          <div className="p-3 border-t border-[#e7e5e4] bg-[#fafafa] flex flex-wrap items-center justify-between text-[11.5px] text-[#64748b]">
             <span className="flex items-center gap-1.5">
               <span className="w-2 h-2 rounded-full bg-[#8b5cf6] inline-block" />
               Booking: คำขอเปิดงาน/จองระวาง
@@ -226,7 +226,7 @@ export function ServiceBreakdown({ monthFilter, stats }: ServiceBreakdownProps) 
               Control: กำลังดำเนินการ
             </span>
             <span className="flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-full bg-[#e6760a] inline-block" />
+              <span className="w-2 h-2 rounded-full bg-[#ea580c] inline-block" />
               Waiting: รอเอกสารปล่อยสินค้า / ตรวจปล่อย รอเตรียมเอกสารวางบิล
             </span>
             <span className="flex items-center gap-1.5">
@@ -244,10 +244,10 @@ export function ServiceBreakdown({ monthFilter, stats }: ServiceBreakdownProps) 
                 <div key={sv.key} className="space-y-1.5">
                   <div className="grid grid-cols-[136px_1fr_72px] items-center gap-3.5">
                     <div>
-                      <div className="text-[15px] font-bold text-[#1e1915] leading-tight">
+                      <div className="text-[15px] font-bold text-[#1c1917] leading-tight">
                         {sv.name}
                       </div>
-                      <div className="text-[11.5px] text-[#574c43] font-mono mt-0.5">
+                      <div className="text-[11.5px] text-[#57534e] font-mono mt-0.5">
                         {sv.code}
                       </div>
                     </div>
@@ -277,7 +277,7 @@ export function ServiceBreakdown({ monthFilter, stats }: ServiceBreakdownProps) 
                         <div
                           style={{
                             width: `${pct(sv.waiting, sv.total)}%`,
-                            backgroundColor: "#e6760a",
+                            backgroundColor: "#ea580c",
                           }}
                           className="transition-[width] duration-500 ease-out"
                           title={`Job Waiting: ${sv.waiting} งาน`}
@@ -313,7 +313,7 @@ export function ServiceBreakdown({ monthFilter, stats }: ServiceBreakdownProps) 
                           className="text-[#c2410c] inline-flex items-center gap-1"
                           title={`Job Waiting: ${sv.waiting} งาน`}
                         >
-                          <span className="w-1.5 h-1.5 rounded-full bg-[#e6760a]" />
+                          <span className="w-1.5 h-1.5 rounded-full bg-[#ea580c]" />
                           {fmtNum(sv.waiting)} Waiting
                         </span>
                         <span
@@ -327,10 +327,10 @@ export function ServiceBreakdown({ monthFilter, stats }: ServiceBreakdownProps) 
                     </div>
 
                     <div className="text-right">
-                      <span className="font-extrabold text-[15.5px] font-mono text-[#1e1915] tabular-nums">
+                      <span className="font-extrabold text-[15.5px] font-mono text-[#1c1917] tabular-nums">
                         {fmtNum(sv.total)}
                       </span>
-                      <span className="text-[11.5px] text-[#574c43] ml-1">งาน</span>
+                      <span className="text-[11.5px] text-[#57534e] ml-1">งาน</span>
                     </div>
                   </div>
                 </div>
@@ -338,7 +338,7 @@ export function ServiceBreakdown({ monthFilter, stats }: ServiceBreakdownProps) 
             })}
           </div>
 
-          <div className="pt-3 border-t border-[#dfd5c8] flex flex-wrap items-center justify-between text-xs text-[#4a4037]">
+          <div className="pt-3 border-t border-[#e7e5e4] flex flex-wrap items-center justify-between text-xs text-[#44403c]">
             <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
               <span className="flex items-center gap-1.5">
                 <span className="w-2.5 h-2.5 rounded-full bg-[#8b5cf6]" />
@@ -351,7 +351,7 @@ export function ServiceBreakdown({ monthFilter, stats }: ServiceBreakdownProps) 
               </span>
               <span className="text-slate-300 select-none font-bold">&gt;</span>
               <span className="flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-full bg-[#e6760a]" />
+                <span className="w-2.5 h-2.5 rounded-full bg-[#ea580c]" />
                 <span className="font-semibold text-[#c2410c]">Job Waiting</span>
               </span>
               <span className="text-slate-300 select-none font-bold">&gt;</span>
@@ -360,7 +360,7 @@ export function ServiceBreakdown({ monthFilter, stats }: ServiceBreakdownProps) 
                 <span className="font-semibold text-[#0d7a5f]">Job Complete</span>
               </span>
             </div>
-            <span className="text-[11px] text-[#574c43]">
+            <span className="text-[11px] text-[#57534e]">
               ลำดับสถานะตามกระบวนการ FWD System
             </span>
           </div>

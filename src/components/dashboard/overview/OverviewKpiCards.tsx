@@ -34,9 +34,9 @@ export function OverviewKpiCards({ stats, onNavigateJobs }: OverviewKpiCardsProp
         <div>
           <div className="flex items-center justify-between text-xs text-slate-500 font-medium">
             <span>ปริมาณชิปเมนท์รวม</span>
-            <span className="text-[11px] font-mono text-[#574c43]">VOLUME</span>
+            <span className="text-[11px] font-mono text-[#57534e]">VOLUME</span>
           </div>
-          <div className="mt-2 text-[38px] font-extrabold leading-tight tracking-tight num text-[#1e1915]">
+          <div className="mt-2 text-[38px] font-extrabold leading-tight tracking-tight num text-[#1c1917]">
             {fmtNum(stats.total)}
           </div>
           <div className="mt-1 text-xs text-slate-600 flex items-center gap-2">
@@ -112,7 +112,7 @@ export function OverviewKpiCards({ stats, onNavigateJobs }: OverviewKpiCardsProp
               ACTIVE
             </span>
           </div>
-          <div className="mt-2 text-[38px] font-extrabold leading-tight tracking-tight num text-[#1e1915]">
+          <div className="mt-2 text-[38px] font-extrabold leading-tight tracking-tight num text-[#1c1917]">
             {fmtNum(stats.open)}
           </div>
           <div className="mt-2 flex flex-wrap items-center gap-1.5">
@@ -132,7 +132,7 @@ export function OverviewKpiCards({ stats, onNavigateJobs }: OverviewKpiCardsProp
         <div className="mt-4 pt-3 border-t border-slate-100">
           <div className="h-1.5 rounded-full bg-slate-100 overflow-hidden">
             <div
-              className="h-full bg-[#e6760a] rounded-full transition-[width] duration-500 ease-out"
+              className="h-full bg-[#ea580c] rounded-full transition-[width] duration-500 ease-out"
               style={{ width: `${pct(stats.open, stats.total)}%` }}
             />
           </div>
@@ -160,7 +160,7 @@ export function OverviewKpiCards({ stats, onNavigateJobs }: OverviewKpiCardsProp
             </span>
             <span
               className={`text-[11px] font-mono font-semibold ${
-                stats.overdue > 0 ? "text-rose-700" : "text-[#574c43]"
+                stats.overdue > 0 ? "text-rose-700" : "text-[#57534e]"
               }`}
             >
               {stats.overdue > 0 ? "ATTENTION" : "CLEARED"}

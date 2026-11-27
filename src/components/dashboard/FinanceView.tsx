@@ -134,7 +134,7 @@ export default function FinanceView({ jobs, onSelectJobNo }: FinanceViewProps) {
   return (
     <div className="space-y-5">
       {/* แถบแจ้งเตือนข้อมูลจำลองแบบกระชับ */}
-      <div className="rounded-lg border border-[#f7cba0] bg-[#fff4e6] px-4 py-2 flex items-center justify-between gap-3 text-xs text-[#9a4800]">
+      <div className="rounded-lg border border-[#fed7aa] bg-[#fff7ed] px-4 py-2 flex items-center justify-between gap-3 text-xs text-[#9a4800]">
         <span>
           <strong>ข้อมูลจำลอง (สำหรับทดสอบหน้าจอ)</strong> — ตัวเลขคำนวณจำลองจากเลขงานจริงในระบบ
         </span>
@@ -143,29 +143,29 @@ export default function FinanceView({ jobs, onSelectJobNo }: FinanceViewProps) {
 
       {/* 1. สรุปตัวเลขหลัก 3 ช่องใหญ่ อ่านจบใน 3 วินาที */}
       <section className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div className="bg-white rounded-xl border border-[#dfd5c8] p-5">
-          <div className="text-sm font-semibold text-[#4a4037]">รายรับทั้งหมด (Revenue)</div>
-          <div className="mt-1.5 text-3xl font-extrabold text-[#1e1915] num">
+        <div className="bg-white rounded-xl border border-[#e7e5e4] p-5">
+          <div className="text-sm font-semibold text-[#44403c]">รายรับทั้งหมด (Revenue)</div>
+          <div className="mt-1.5 text-3xl font-extrabold text-[#1c1917] num">
             ฿{fmtNum(totals.revenue)}
           </div>
-          <div className="mt-2 text-xs text-[#574c43] num">
+          <div className="mt-2 text-xs text-[#57534e] num">
             จาก {filtered.length} งาน · เฉลี่ย ฿{fmtNum(filtered.length ? Math.round(totals.revenue / filtered.length) : 0)} / งาน
           </div>
         </div>
 
-        <div className="bg-white rounded-xl border border-[#dfd5c8] p-5">
-          <div className="text-sm font-semibold text-[#4a4037]">ต้นทุนทั้งหมด (Cost)</div>
-          <div className="mt-1.5 text-3xl font-extrabold text-[#1e1915] num">
+        <div className="bg-white rounded-xl border border-[#e7e5e4] p-5">
+          <div className="text-sm font-semibold text-[#44403c]">ต้นทุนทั้งหมด (Cost)</div>
+          <div className="mt-1.5 text-3xl font-extrabold text-[#1c1917] num">
             ฿{fmtNum(totals.cost)}
           </div>
           <div className="mt-2.5">
-            <div className="h-2 w-full rounded-full bg-[#faf7f2] overflow-hidden">
+            <div className="h-2 w-full rounded-full bg-[#f8f7f5] overflow-hidden">
               <div
-                className="h-full rounded-full bg-[#e6760a] transition-[width] duration-300"
+                className="h-full rounded-full bg-[#ea580c] transition-[width] duration-300"
                 style={{ width: `${totals.costPct}%` }}
               />
             </div>
-            <div className="mt-1 text-xs text-[#574c43] num">
+            <div className="mt-1 text-xs text-[#57534e] num">
               คิดเป็น {totals.costPct.toFixed(0)}% ของรายรับ
             </div>
           </div>
@@ -179,7 +179,7 @@ export default function FinanceView({ jobs, onSelectJobNo }: FinanceViewProps) {
           }`}
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="text-sm font-semibold text-[#1e1915]">กำไรสุทธิ (Net Profit)</span>
+            <span className="text-sm font-semibold text-[#1c1917]">กำไรสุทธิ (Net Profit)</span>
             <span
               className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold num ${
                 totals.netProfit >= 0
@@ -202,7 +202,7 @@ export default function FinanceView({ jobs, onSelectJobNo }: FinanceViewProps) {
           >
             {totals.netProfit < 0 ? "-" : "+"}฿{fmtNum(Math.abs(totals.netProfit))}
           </div>
-          <div className="mt-2 text-xs text-[#4a4037] num">
+          <div className="mt-2 text-xs text-[#44403c] num">
             มีกำไร {counts.profit} งาน · ขาดทุน {counts.loss} งาน
           </div>
         </div>
@@ -212,12 +212,12 @@ export default function FinanceView({ jobs, onSelectJobNo }: FinanceViewProps) {
       {byService.length > 0 && (
         <section aria-label="สรุปกำไรตามประเภทบริการ">
           <div className="flex items-center justify-between mb-2.5">
-            <h2 className="text-sm font-bold text-[#1e1915]">แยกตามประเภทบริการ (คลิกเพื่อกรอง)</h2>
+            <h2 className="text-sm font-bold text-[#1c1917]">แยกตามประเภทบริการ (คลิกเพื่อกรอง)</h2>
             {serviceFilter !== "all" && (
               <button
                 type="button"
                 onClick={() => setServiceFilter("all")}
-                className="text-xs font-semibold text-[#923e00] hover:underline cursor-pointer"
+                className="text-xs font-semibold text-[#9a3412] hover:underline cursor-pointer"
               >
                 แสดงทุกบริการ
               </button>
@@ -233,13 +233,13 @@ export default function FinanceView({ jobs, onSelectJobNo }: FinanceViewProps) {
                   onClick={() => setServiceFilter(active ? "all" : s.key)}
                   className={`text-left rounded-xl border p-3.5 cursor-pointer transition-[background-color,border-color,box-shadow] duration-150 ${
                     active
-                      ? "bg-[#fff4e6] border-[#e6760a] shadow-xs"
-                      : "bg-white border-[#dfd5c8] hover:border-[#cfc3b4] hover:bg-[#faf7f2]/60"
+                      ? "bg-[#fff7ed] border-[#ea580c] shadow-xs"
+                      : "bg-white border-[#e7e5e4] hover:border-[#d6d3d1] hover:bg-[#f8f7f5]/60"
                   }`}
                 >
-                  <div className="flex items-center justify-between gap-1 text-xs font-semibold text-[#4a4037]">
+                  <div className="flex items-center justify-between gap-1 text-xs font-semibold text-[#44403c]">
                     <span className="truncate">{s.name}</span>
-                    <span className="font-mono text-[11px] text-[#574c43]">{s.count}</span>
+                    <span className="font-mono text-[11px] text-[#57534e]">{s.count}</span>
                   </div>
                   <div
                     className={`mt-1.5 text-base font-extrabold num ${
@@ -248,7 +248,7 @@ export default function FinanceView({ jobs, onSelectJobNo }: FinanceViewProps) {
                   >
                     {s.netProfit < 0 ? "-" : "+"}฿{fmtNum(Math.abs(s.netProfit))}
                   </div>
-                  <div className="mt-0.5 text-[11px] text-[#574c43] num truncate">
+                  <div className="mt-0.5 text-[11px] text-[#57534e] num truncate">
                     รับ ฿{fmtNum(s.revenue)}
                   </div>
                 </button>
@@ -259,21 +259,21 @@ export default function FinanceView({ jobs, onSelectJobNo }: FinanceViewProps) {
       )}
 
       {/* 3. ตารางรายชิปเมนท์แบบอ่านง่าย (ลดคอลัมน์ซ้ำซ้อน เน้นตัวเลขชัด) */}
-      <section className="bg-white rounded-xl border border-[#dfd5c8] overflow-hidden">
-        <div className="p-4 border-b border-[#dfd5c8] flex flex-wrap items-center justify-between gap-3">
+      <section className="bg-white rounded-xl border border-[#e7e5e4] overflow-hidden">
+        <div className="p-4 border-b border-[#e7e5e4] flex flex-wrap items-center justify-between gap-3">
           <div className="relative w-full sm:w-[280px]">
-            <Search className="w-4 h-4 text-[#574c43] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <Search className="w-4 h-4 text-[#57534e] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="search"
               aria-label="ค้นหาเลขงานหรือชื่อลูกค้า"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="ค้นหาเลขงาน หรือชื่อลูกค้า..."
-              className="w-full h-9 pl-9 pr-3 rounded-lg border border-[#cfc3b4] text-sm text-[#1e1915] outline-none focus:border-[#e6760a]"
+              className="w-full h-9 pl-9 pr-3 rounded-lg border border-[#d6d3d1] text-sm text-[#1c1917] outline-none focus:border-[#ea580c]"
             />
           </div>
 
-          <div className="inline-flex rounded-lg border border-[#cfc3b4] overflow-hidden text-xs font-semibold">
+          <div className="inline-flex rounded-lg border border-[#d6d3d1] overflow-hidden text-xs font-semibold">
             {[
               { k: "all", label: `ทั้งหมด (${counts.all})` },
               { k: "profit", label: `มีกำไร (${counts.profit})` },
@@ -283,10 +283,10 @@ export default function FinanceView({ jobs, onSelectJobNo }: FinanceViewProps) {
                 key={tab.k}
                 type="button"
                 onClick={() => setProfitFilter(tab.k as "all" | "profit" | "loss")}
-                className={`px-3.5 h-9 border-l first:border-l-0 border-[#dfd5c8] cursor-pointer transition-[background-color,color] duration-150 ${
+                className={`px-3.5 h-9 border-l first:border-l-0 border-[#e7e5e4] cursor-pointer transition-[background-color,color] duration-150 ${
                   profitFilter === tab.k
-                    ? "bg-[#241c15] text-white"
-                    : "bg-white text-[#4a4037] hover:bg-[#faf7f2]"
+                    ? "bg-[#1c1917] text-white"
+                    : "bg-white text-[#44403c] hover:bg-[#f8f7f5]"
                 }`}
               >
                 {tab.label}
@@ -298,7 +298,7 @@ export default function FinanceView({ jobs, onSelectJobNo }: FinanceViewProps) {
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse min-w-[680px]">
             <thead>
-              <tr className="bg-[#faf7f2] border-b border-[#dfd5c8] text-xs font-semibold text-[#4a4037]">
+              <tr className="bg-[#f8f7f5] border-b border-[#e7e5e4] text-xs font-semibold text-[#44403c]">
                 <th className="py-3 px-4">เลขงาน</th>
                 <th className="py-3 px-4">ลูกค้า / ประเภทงาน</th>
                 <th className="py-3 px-4 text-right">รายรับ (฿)</th>
@@ -307,7 +307,7 @@ export default function FinanceView({ jobs, onSelectJobNo }: FinanceViewProps) {
                 <th className="py-3 px-4 text-center">สถานะ</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#dfd5c8] text-sm">
+            <tbody className="divide-y divide-[#e7e5e4] text-sm">
               {filtered.map((r) => {
                 const isLoss = r.netProfit < 0;
                 const canInspect = jobs.some((j) => j.jobNo === r.jobNo);
@@ -326,23 +326,23 @@ export default function FinanceView({ jobs, onSelectJobNo }: FinanceViewProps) {
                     }}
                     className={`${isLoss ? "bg-[#fef2f2]/45" : ""} ${
                       canInspect
-                        ? "hover:bg-[#faf7f2] cursor-pointer focus-visible:outline-none focus-visible:bg-[#fff4e6] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#e6760a]"
+                        ? "hover:bg-[#f8f7f5] cursor-pointer focus-visible:outline-none focus-visible:bg-[#fff7ed] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#ea580c]"
                         : ""
                     }`}
                   >
-                    <td className="py-3.5 px-4 font-mono font-bold text-[#923e00] whitespace-nowrap">
+                    <td className="py-3.5 px-4 font-mono font-bold text-[#1c1917] whitespace-nowrap">
                       {r.jobNo}
                     </td>
                     <td className="py-3.5 px-4 max-w-[280px]">
-                      <div className="font-medium text-[#1e1915] truncate">{r.customer}</div>
-                      <div className="text-xs text-[#574c43] mt-0.5">
+                      <div className="font-medium text-[#1c1917] truncate">{r.customer}</div>
+                      <div className="text-xs text-[#57534e] mt-0.5">
                         {r.service} · {r.month}
                       </div>
                     </td>
-                    <td className="py-3.5 px-4 text-right num font-medium text-[#1e1915] whitespace-nowrap">
+                    <td className="py-3.5 px-4 text-right num font-medium text-[#1c1917] whitespace-nowrap">
                       ฿{fmtNum(r.revenue)}
                     </td>
-                    <td className="py-3.5 px-4 text-right num text-[#4a4037] whitespace-nowrap">
+                    <td className="py-3.5 px-4 text-right num text-[#44403c] whitespace-nowrap">
                       ฿{fmtNum(r.cost)}
                     </td>
                     <td
@@ -359,7 +359,7 @@ export default function FinanceView({ jobs, onSelectJobNo }: FinanceViewProps) {
                             ? "bg-[#fef2f2] text-[#c9252d] border border-[#fecaca]"
                             : r.marginPct >= 25
                             ? "bg-[#ecfdf5] text-[#0d7a5f] border border-[#a7f3d0]"
-                            : "bg-[#fff4e6] text-[#923e00] border border-[#f7cba0]"
+                            : "bg-[#fff7ed] text-[#9a3412] border border-[#fed7aa]"
                         }`}
                       >
                         {isLoss
@@ -372,7 +372,7 @@ export default function FinanceView({ jobs, onSelectJobNo }: FinanceViewProps) {
               })}
               {filtered.length === 0 && (
                 <tr>
-                  <td colSpan={6} className="py-10 text-center text-sm text-[#574c43]">
+                  <td colSpan={6} className="py-10 text-center text-sm text-[#57534e]">
                     ไม่พบรายการที่ตรงกับเงื่อนไข
                   </td>
                 </tr>
