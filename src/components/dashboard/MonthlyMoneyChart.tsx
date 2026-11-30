@@ -1,38 +1,46 @@
 "use client";
 
 /**
- * กราฟจำนวนเงินรายเดือน:
- * - แถบบน: กราฟแท่งเปรียบเทียบ Revenue (ส้ม) กับ Cost (เทา) แยกคนละสี
- * - แถบล่าง: กราฟเส้น Profit (เขียว / จุดแดงเมื่อขาดทุน) แยกออกจากแท่งชัดเจน
+ * กราฟเปรียบเทียบงานและจำนวนเงินรายเดือน (ตรงคอลัมน์ 12 เดือนเดียวกัน):
+ * - แถบบน: กราฟแท่งจำนวนงาน (น้ำเงิน)
+ * - แถบกลาง: กราฟแท่งคู่เปรียบเทียบ Revenue (ส้ม) กับ Cost (เทา)
+ * - แถบล่าง: กราฟเส้น Profit (เขียว / จุดแดงเมื่อขาดทุน) แยกออกจากแท่ง
  */
 
 import React, { useMemo, useState } from "react";
-import { FinanceRecord } from "@/types/dashboard";
-import { fmtNum, MONTHS } from "@/lib/dashboard-helpers";
+import { FinanceRecord, JobRecord } from "@/types/dashboard";
+import { fmtNum, getJobMonth, MONTHS } from "@/lib/dashboard-helpers";
 import { Wallet } from "lucide-react";
 
 interface Props {
   finance: FinanceRecord[];
+  jobs?: JobRecord[];
   year: number;
   month: number | null;
   onSelectMonth: (m: number | null) => void;
 }
 
 const COLOR = {
+  jobs: "#2563eb",
   revenue: "#ea580c",
   cost: "#a8a29e",
   profit: "#0d7a5f",
   loss: "#c9252d",
 };
 
-const BAR_HEIGHT = 210;
-const BAR_PAD_TOP = 24;
+const JOBS_HEIGHT = 120;
+const JOBS_PAD_TOP = 24;
+const JOBS_PAD_BOTTOM = 4;
+
+const BAR_HEIGHT = 180;
+const BAR_PAD_TOP = 20;
 const BAR_PAD_BOTTOM = 4;
 
-const LINE_HEIGHT = 136;
-const LINE_PAD_TOP = 28;
-const LINE_PAD_BOTTOM = 24;
+const LINE_HEIGHT = 126;
+const LINE_PAD_TOP = 26;
+const LINE_PAD_BOTTOM = 22;
 
+const normCompany = (s: string) => s.replace(/\s+/g, " ").trim().toUpperCase();
 const baht = (n: number) => `${n < 0 ? "-" : ""}฿${fmtNum(Math.round(Math.abs(n)))}`;
 const short = (n: number) => {
   const a = Math.abs(n);
@@ -56,43 +64,79 @@ const axisLabel = (n: number) => {
   return n < 0 ? `-${s}` : s;
 };
 
-export default function MonthlyMoneyChart({ finance, year, month, onSelectMonth }: Props) {
+export default function MonthlyMoneyChart({ finance, jobs, year, month, onSelectMonth }: Props) {
   const [company, setCompany] = useState("all");
+  const showJobs = Boolean(jobs);
 
   const yearRows = useMemo(() => finance.filter((r) => r.month?.startsWith(`${year}-`)), [finance, year]);
-
-  const companies = useMemo(
-    () => Array.from(new Set(yearRows.map((r) => r.customer).filter(Boolean))).sort((a, b) => a.localeCompare(b, "en")),
-    [yearRows]
+  const yearJobs = useMemo(
+    () => (jobs || []).filter((j) => getJobMonth(j)?.startsWith(`${year}-`)),
+    [jobs, year]
   );
-  const activeCompany = companies.includes(company) ? company : "all";
+
+  const companies = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const r of yearRows) {
+      const name = r.customer?.replace(/\s+/g, " ").trim();
+      if (name && !map.has(normCompany(name))) map.set(normCompany(name), name);
+    }
+    for (const j of yearJobs) {
+      const name = j.customer?.replace(/\s+/g, " ").trim();
+      if (name && !map.has(normCompany(name))) map.set(normCompany(name), name);
+    }
+    return Array.from(map.entries()).sort((a, b) => a[1].localeCompare(b[1], "en"));
+  }, [yearRows, yearJobs]);
+
+  const activeCompany = companies.some(([k]) => k === company) ? company : "all";
 
   const rows = useMemo(
-    () => (activeCompany === "all" ? yearRows : yearRows.filter((r) => r.customer === activeCompany)),
+    () =>
+      activeCompany === "all"
+        ? yearRows
+        : yearRows.filter((r) => normCompany(r.customer || "") === activeCompany),
     [yearRows, activeCompany]
   );
 
+  const filteredJobs = useMemo(
+    () =>
+      activeCompany === "all"
+        ? yearJobs
+        : yearJobs.filter((j) => normCompany(j.customer || "") === activeCompany),
+    [yearJobs, activeCompany]
+  );
+
   const months = useMemo(() => {
-    const arr = MONTHS.map(() => ({ revenue: 0, cost: 0, profit: 0 }));
+    const arr = MONTHS.map(() => ({ jobs: 0, revenue: 0, cost: 0, profit: 0 }));
     rows.forEach((r) => {
       const m = arr[Number(r.month!.slice(5, 7)) - 1];
       m.revenue += r.revenue;
       m.cost += r.cost;
       m.profit += r.profit;
     });
+    filteredJobs.forEach((j) => {
+      const ym = getJobMonth(j);
+      if (!ym) return;
+      arr[Number(ym.slice(5, 7)) - 1].jobs += 1;
+    });
     return arr;
-  }, [rows]);
+  }, [rows, filteredJobs]);
 
   const scope = month === null ? months : [months[month]];
   const total = scope.reduce(
-    (a, m) => ({ revenue: a.revenue + m.revenue, cost: a.cost + m.cost, profit: a.profit + m.profit }),
-    { revenue: 0, cost: 0, profit: 0 }
+    (a, m) => ({
+      jobs: a.jobs + m.jobs,
+      revenue: a.revenue + m.revenue,
+      cost: a.cost + m.cost,
+      profit: a.profit + m.profit,
+    }),
+    { jobs: 0, revenue: 0, cost: 0, profit: 0 }
   );
   const unbilled = rows.filter(
     (r) => !r.revenue && !r.cost && (month === null || Number(r.month!.slice(5, 7)) - 1 === month)
   ).length;
 
-  const moneyTicks = axisTicks(0, Math.max(1, ...months.flatMap((m) => [m.revenue, m.cost])), 5);
+  const jobTicks = axisTicks(0, Math.max(1, ...months.map((m) => m.jobs)), 3);
+  const moneyTicks = axisTicks(0, Math.max(1, ...months.flatMap((m) => [m.revenue, m.cost])), 4);
   const profitTicks = axisTicks(
     Math.min(0, ...months.map((m) => m.profit)),
     Math.max(1, ...months.map((m) => m.profit)),
@@ -105,42 +149,60 @@ export default function MonthlyMoneyChart({ finance, year, month, onSelectMonth 
     return padTop + ((top - v) / (top - bottom || 1)) * (height - padTop - padBottom);
   };
 
+  const yJobs = scaleY(jobTicks, JOBS_HEIGHT, JOBS_PAD_TOP, JOBS_PAD_BOTTOM);
   const yMoney = scaleY(moneyTicks, BAR_HEIGHT, BAR_PAD_TOP, BAR_PAD_BOTTOM);
   const yProfit = scaleY(profitTicks, LINE_HEIGHT, LINE_PAD_TOP, LINE_PAD_BOTTOM);
 
   const x = (i: number) => ((i + 0.5) / 12) * 100;
-  // เดือนที่ไม่มียอดเลยจะไม่ถูกลากเส้นผ่าน
-  const hasData = months.map((m) => m.revenue !== 0 || m.cost !== 0);
+  // เดือนที่ไม่มียอดเงินเลยจะไม่ถูกลากเส้นผ่าน
+  const hasMoneyData = months.map((m) => m.revenue !== 0 || m.cost !== 0);
   const path = months
-    .map((m, i) => (hasData[i] ? `${i > 0 && hasData[i - 1] ? "L" : "M"}${x(i)},${yProfit(m.profit)}` : ""))
+    .map((m, i) => (hasMoneyData[i] ? `${i > 0 && hasMoneyData[i - 1] ? "L" : "M"}${x(i)},${yProfit(m.profit)}` : ""))
     .join(" ");
+
+  const hasAny = rows.length > 0 || filteredJobs.length > 0;
 
   return (
     <section className="bg-white rounded-xl border border-[#e7e5e4] p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-sm font-bold text-[#1c1917] flex items-center gap-2">
-          <Wallet className="w-4 h-4 text-[#ea580c]" /> จำนวนเงินรายเดือน · ปี {year}
+          <Wallet className="w-4 h-4 text-[#ea580c]" />
+          {showJobs ? `เปรียบเทียบงานและจำนวนเงินรายเดือน · ปี ${year}` : `จำนวนเงินรายเดือน · ปี ${year}`}
         </h2>
-        <select
-          aria-label="เลือกบริษัทสำหรับกราฟจำนวนเงิน"
-          value={activeCompany}
-          onChange={(e) => setCompany(e.target.value)}
-          className="h-9 px-3 max-w-full sm:max-w-[360px] rounded-lg border border-[#d6d3d1] bg-white text-xs font-semibold text-[#44403c] outline-none focus:border-[#ea580c]"
-        >
-          <option value="all">ทุกบริษัท</option>
-          {companies.map((c) => (
-            <option key={c} value={c}>
-              {c}
-            </option>
-          ))}
-        </select>
+        <div className="flex items-center gap-2">
+          {month !== null && (
+            <button
+              type="button"
+              onClick={() => onSelectMonth(null)}
+              className="h-9 px-3 rounded-lg border border-[#fed7aa] bg-[#fff7ed] text-xs font-semibold text-[#9a3412] hover:bg-[#ffedd5] cursor-pointer"
+            >
+              แสดงทั้ง 12 เดือน
+            </button>
+          )}
+          <select
+            aria-label="เลือกบริษัทสำหรับกราฟเปรียบเทียบรายเดือน"
+            value={activeCompany}
+            onChange={(e) => setCompany(e.target.value)}
+            className="h-9 px-3 max-w-full sm:max-w-[360px] rounded-lg border border-[#d6d3d1] bg-white text-xs font-semibold text-[#44403c] outline-none focus:border-[#ea580c]"
+          >
+            <option value="all">ทุกบริษัท</option>
+            {companies.map(([key, name]) => (
+              <option key={key} value={key}>
+                {name}
+              </option>
+            ))}
+          </select>
+        </div>
       </div>
 
-      {rows.length === 0 ? (
-        <div className="py-10 text-center text-sm text-[#57534e]">ยังไม่มีข้อมูลรายรับ-ต้นทุนของปี {year}</div>
+      {!hasAny ? (
+        <div className="py-10 text-center text-sm text-[#57534e]">ยังไม่มีข้อมูลของปี {year}</div>
       ) : (
         <>
           <div className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-xs text-[#57534e]">
+            {showJobs && (
+              <Legend label="ปริมาณงาน (แท่ง)" value={`${fmtNum(total.jobs)} งาน`} color={COLOR.jobs} />
+            )}
             <Legend label="Revenue (แท่ง)" value={baht(total.revenue)} color={COLOR.revenue} />
             <Legend label="Cost (แท่ง)" value={baht(total.cost)} color={COLOR.cost} />
             <Legend
@@ -153,7 +215,75 @@ export default function MonthlyMoneyChart({ finance, year, month, onSelectMonth 
 
           <div className="mt-4 overflow-x-auto overflow-y-hidden">
             <div className="min-w-[1000px]">
-              {/* 1. กราฟแท่งคู่ Revenue vs Cost */}
+              {/* 1. กราฟแท่งจำนวนงานรายเดือน */}
+              {showJobs && (
+                <div className="flex items-start pb-3 mb-3 border-b border-[#f5f5f4]">
+                  <Axis title="งาน" ticks={jobTicks} y={yJobs} height={JOBS_HEIGHT} tone="jobs" />
+                  <div className="relative flex-1" style={{ height: JOBS_HEIGHT }}>
+                    <div className="absolute inset-0" aria-hidden="true">
+                      {jobTicks.map((t) => (
+                        <span
+                          key={t}
+                          className={`absolute inset-x-0 border-t ${
+                            t === 0 ? "border-[#a8a29e]" : "border-dashed border-[#e7e5e4]"
+                          }`}
+                          style={{ top: yJobs(t) }}
+                        />
+                      ))}
+                    </div>
+                    <div className="relative grid grid-cols-12 h-full">
+                      {months.map((m, i) => {
+                        const active = month === i;
+                        const dimmed = !active && month !== null;
+                        const label = `${MONTHS[i]} ${year}: ${fmtNum(m.jobs)} งาน`;
+                        const barTop = yJobs(Math.max(0, m.jobs));
+                        const barH = yJobs(0) - barTop;
+                        return (
+                          <button
+                            key={i}
+                            type="button"
+                            onClick={() => onSelectMonth(active ? null : i)}
+                            aria-label={label}
+                            aria-pressed={active}
+                            title={label}
+                            className={`relative h-full rounded-t-lg cursor-pointer transition-[background-color,opacity] duration-150 hover:bg-[#f8f7f5]/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#ea580c] ${
+                              dimmed ? "opacity-40" : ""
+                            }`}
+                          >
+                            {m.jobs > 0 ? (
+                              <>
+                                <span
+                                  className="absolute inset-x-0 text-center text-[11px] font-bold num text-[#1e40af]"
+                                  style={{ top: Math.max(2, barTop - 16) }}
+                                >
+                                  {fmtNum(m.jobs)}
+                                </span>
+                                <span
+                                  className="absolute left-1/2 -translate-x-1/2 w-[30px] max-w-[56%] rounded-t-md"
+                                  style={{
+                                    bottom: JOBS_HEIGHT - yJobs(0),
+                                    height: Math.max(3, barH),
+                                    backgroundColor: COLOR.jobs,
+                                  }}
+                                />
+                              </>
+                            ) : (
+                              <span
+                                className="absolute inset-x-0 text-center text-[11px] text-[#78716c]"
+                                style={{ top: yJobs(0) - 18 }}
+                              >
+                                ·
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* 2. กราฟแท่งคู่ Revenue vs Cost */}
               <div className="flex items-start">
                 <Axis title="Rev / Cost" ticks={moneyTicks} y={yMoney} height={BAR_HEIGHT} />
                 <div className="relative flex-1" style={{ height: BAR_HEIGHT }}>
@@ -185,7 +315,7 @@ export default function MonthlyMoneyChart({ finance, year, month, onSelectMonth 
                             dimmed ? "opacity-40" : ""
                           }`}
                         >
-                          {hasData[i] ? (
+                          {hasMoneyData[i] ? (
                             <span
                               className="absolute inset-x-0 flex items-end justify-center gap-1"
                               style={{ bottom: BAR_HEIGHT - yMoney(0) }}
@@ -220,7 +350,7 @@ export default function MonthlyMoneyChart({ finance, year, month, onSelectMonth 
                 </div>
               </div>
 
-              {/* 2. กราฟเส้น Profit แยกออกจากแท่ง */}
+              {/* 3. กราฟเส้น Profit แยกออกจากแท่ง + แถบสรุป 12 เดือน */}
               <div className="mt-3 pt-3 border-t border-[#f5f5f4] flex items-start">
                 <Axis title="Profit" ticks={profitTicks} y={yProfit} height={LINE_HEIGHT} tone="profit" />
                 <div className="relative flex-1">
@@ -256,7 +386,7 @@ export default function MonthlyMoneyChart({ finance, year, month, onSelectMonth 
                       ))}
                     </svg>
                     {months.map((m, i) => {
-                      if (!hasData[i]) return null;
+                      if (!hasMoneyData[i]) return null;
                       const loss = m.profit < 0;
                       const color = loss ? COLOR.loss : COLOR.profit;
                       const pointTop = yProfit(m.profit);
@@ -282,13 +412,13 @@ export default function MonthlyMoneyChart({ finance, year, month, onSelectMonth 
                     })}
                   </div>
 
-                  {/* แถบชื่อเดือนและตัวเลขสรุป R / C / P */}
+                  {/* แถบชื่อเดือนและตัวเลขสรุป งาน / R / C / P */}
                   <div className="grid grid-cols-12 mt-1">
                     {months.map((m, i) => {
                       const active = month === i;
                       const dimmed = !active && month !== null;
                       const loss = m.profit < 0;
-                      const label = `${MONTHS[i]} ${year}: Revenue ${baht(m.revenue)}, Cost ${baht(m.cost)}, Profit ${baht(m.profit)}`;
+                      const label = `${MONTHS[i]} ${year}: ${fmtNum(m.jobs)} งาน, Revenue ${baht(m.revenue)}, Cost ${baht(m.cost)}, Profit ${baht(m.profit)}`;
                       return (
                         <button
                           key={i}
@@ -304,7 +434,12 @@ export default function MonthlyMoneyChart({ finance, year, month, onSelectMonth 
                           <span className={`text-[11px] font-semibold ${active ? "text-[#ea580c] font-bold" : "text-[#44403c]"}`}>
                             {MONTHS[i]}
                           </span>
-                          <span className="mt-1 text-[10.5px] num font-medium text-[#ea580c]">
+                          {showJobs && (
+                            <span className="mt-1 text-[10.5px] num font-bold text-[#1e40af]">
+                              {fmtNum(m.jobs)} งาน
+                            </span>
+                          )}
+                          <span className={`${showJobs ? "mt-0.5" : "mt-1"} text-[10.5px] num font-medium text-[#ea580c]`}>
                             R {short(m.revenue)}
                           </span>
                           <span className="text-[10.5px] num text-[#78716c]">C {short(m.cost)}</span>
@@ -324,7 +459,7 @@ export default function MonthlyMoneyChart({ finance, year, month, onSelectMonth 
           </div>
 
           <p className="mt-3 text-xs text-[#57534e] num">
-            ข้อมูลจากรายงาน Summary Shipment By Profit (กราฟนี้ไม่ใช้ตัวกรองประเภทบริการ)
+            ข้อมูลการเงินจากรายงาน Summary Shipment By Profit (ไม่ได้กรองตามประเภทบริการ) · คลิกคอลัมน์เดือนเพื่อกรองดูรายเดือน
             {unbilled > 0 && ` · ${fmtNum(unbilled)} งานในช่วงนี้มี Revenue และ Cost เป็น 0`}
           </p>
         </>
@@ -338,11 +473,16 @@ interface AxisProps {
   ticks: number[];
   y: (v: number) => number;
   height: number;
-  tone?: "neutral" | "profit";
+  tone?: "neutral" | "profit" | "jobs";
 }
 
 function Axis({ title, ticks, y, height, tone = "neutral" }: AxisProps) {
-  const toneClass = tone === "profit" ? "text-[#0d7a5f] font-semibold" : "text-[#78716c]";
+  const toneClass =
+    tone === "profit"
+      ? "text-[#0d7a5f] font-semibold"
+      : tone === "jobs"
+      ? "text-[#1e40af] font-semibold"
+      : "text-[#78716c]";
   return (
     <div className="relative w-16 shrink-0" style={{ height }} aria-hidden="true">
       <span className={`absolute top-0 right-2 text-[11px] font-bold ${toneClass}`}>{title}</span>

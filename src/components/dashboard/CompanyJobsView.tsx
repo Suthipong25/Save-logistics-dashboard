@@ -24,7 +24,7 @@ import {
   statusMeta,
   serviceMeta,
 } from "@/lib/dashboard-helpers";
-import { Building2, Trophy, CalendarDays, X } from "lucide-react";
+import { Building2, Trophy, X } from "lucide-react";
 
 interface CompanyJobsViewProps {
   jobs: JobRecord[];
@@ -82,16 +82,6 @@ export default function CompanyJobsView({ jobs, finance, onSelectJobNo }: Compan
       }),
     [jobs, activeYear, service]
   );
-
-  // ปริมาณงานรายเดือนของทั้งปี
-  const monthlyTotals = useMemo(() => {
-    const arr = new Array(12).fill(0);
-    yearJobs.forEach((j) => {
-      arr[Number(getJobMonth(j)!.slice(5, 7)) - 1]++;
-    });
-    return arr as number[];
-  }, [yearJobs]);
-  const maxMonthly = Math.max(1, ...monthlyTotals);
 
   // รวมยอดรายบริษัท
   const companies = useMemo(() => {
@@ -218,97 +208,64 @@ export default function CompanyJobsView({ jobs, finance, onSelectJobNo }: Compan
         <Kpi label={`บริษัทใหม่ปี ${activeYear}`} value={fmtNum(newCompanies)} sub="ไม่เคยมีงานในปีก่อนหน้า" />
       </section>
 
-      <section className="grid grid-cols-1 xl:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] gap-5">
-        {/* ---------------- TOP 10 ---------------- */}
-        <div className="bg-white rounded-xl border border-[#e7e5e4] p-5">
-          <div className="flex items-center justify-between gap-2 mb-4">
-            <h2 className="text-sm font-bold text-[#1c1917] flex items-center gap-2">
-              <Trophy className="w-4 h-4 text-[#ea580c]" /> Top 10 บริษัท · {periodLabel}
-            </h2>
-            <span className="text-xs text-[#57534e]">จำนวนงาน</span>
-          </div>
-          {top10.length === 0 ? (
-            <Empty />
-          ) : (
-            <ol className="space-y-1">
-              {top10.map((c, i) => (
-                <li key={c.key}>
-                  <button
-                    type="button"
-                    onClick={() => setSelectedKey(c.key)}
-                    className="w-full text-left grid grid-cols-[28px_minmax(0,1fr)_auto] items-center gap-3 px-2 py-2 rounded-lg hover:bg-[#f8f7f5] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ea580c]"
-                  >
-                    <span
-                      className={`w-6 h-6 rounded-full grid place-items-center text-[11px] font-bold num ${
-                        i < 3 ? "bg-[#ea580c] text-white" : "bg-[#f5f5f4] text-[#57534e]"
-                      }`}
-                    >
-                      {i + 1}
-                    </span>
-                    <span className="min-w-0">
-                      <span className="block text-[13px] font-semibold text-[#1c1917] truncate" title={c.name}>
-                        {c.name}
-                      </span>
-                      <span className="mt-1 block h-1.5 rounded-full bg-[#f5f5f4] overflow-hidden">
-                        <span
-                          className="block h-full rounded-full bg-[#ea580c]"
-                          style={{ width: `${(c.total / top10Max) * 100}%`, opacity: 1 - i * 0.06 }}
-                        />
-                      </span>
-                    </span>
-                    <span className="text-right">
-                      <span className="block text-sm font-extrabold text-[#1c1917] num">{fmtNum(c.total)}</span>
-                      <span className="block text-[11px] text-[#57534e] num">
-                        {scopedTotal ? ((c.total / scopedTotal) * 100).toFixed(1) : 0}%
-                      </span>
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ol>
-          )}
-        </div>
+      {/* ---------------- กราฟเปรียบเทียบงาน & จำนวนเงินรายเดือน ---------------- */}
+      <MonthlyMoneyChart
+        jobs={yearJobs}
+        finance={finance}
+        year={activeYear}
+        month={month}
+        onSelectMonth={setMonth}
+      />
 
-        {/* ---------------- ปริมาณงานรายเดือน ---------------- */}
-        <div className="bg-white rounded-xl border border-[#e7e5e4] p-5 flex flex-col">
-          <div className="flex items-center justify-between gap-2 mb-4">
-            <h2 className="text-sm font-bold text-[#1c1917] flex items-center gap-2">
-              <CalendarDays className="w-4 h-4 text-[#ea580c]" /> ปริมาณงานรายเดือน · ปี {activeYear}
-            </h2>
-            <span className="text-xs text-[#57534e]">คลิกแท่งเพื่อดูรายเดือน</span>
-          </div>
-          <div className="flex-1 min-h-[220px] grid grid-cols-12 gap-1.5 sm:gap-2 items-end">
-            {monthlyTotals.map((v, i) => {
-              const active = month === i;
-              const dim = month !== null && !active;
-              return (
+      {/* ---------------- TOP 10 บริษัท ---------------- */}
+      <section className="bg-white rounded-xl border border-[#e7e5e4] p-5">
+        <div className="flex items-center justify-between gap-2 mb-4">
+          <h2 className="text-sm font-bold text-[#1c1917] flex items-center gap-2">
+            <Trophy className="w-4 h-4 text-[#ea580c]" /> Top 10 บริษัท · {periodLabel}
+          </h2>
+          <span className="text-xs text-[#57534e]">จำนวนงาน</span>
+        </div>
+        {top10.length === 0 ? (
+          <Empty />
+        ) : (
+          <ol className="grid grid-cols-1 lg:grid-cols-2 gap-x-8 gap-y-1">
+            {top10.map((c, i) => (
+              <li key={c.key}>
                 <button
-                  key={i}
                   type="button"
-                  onClick={() => setMonth(active ? null : i)}
-                  aria-label={`${MONTHS[i]} ${activeYear}: ${v} งาน`}
-                  aria-pressed={active}
-                  className="h-full flex flex-col items-center justify-end gap-1 cursor-pointer group focus-visible:outline-none"
+                  onClick={() => setSelectedKey(c.key)}
+                  className="w-full text-left grid grid-cols-[28px_minmax(0,1fr)_auto] items-center gap-3 px-2 py-2 rounded-lg hover:bg-[#f8f7f5] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ea580c]"
                 >
-                  <span className={`text-[10.5px] font-bold num ${v ? "text-[#1c1917]" : "text-[#a8a29e]"}`}>{v}</span>
                   <span
-                    className={`w-full rounded-t-md transition-[background-color,opacity] duration-150 group-focus-visible:ring-2 group-focus-visible:ring-[#ea580c] ${
-                      active ? "bg-[#c2410c]" : "bg-[#ea580c] group-hover:bg-[#c2410c]"
-                    } ${dim ? "opacity-30" : ""}`}
-                    style={{ height: `${Math.max(v ? 4 : 1, (v / maxMonthly) * 170)}px` }}
-                  />
-                  <span className={`text-[10.5px] ${active ? "font-bold text-[#9a3412]" : "text-[#57534e]"}`}>
-                    {MONTHS[i]}
+                    className={`w-6 h-6 rounded-full grid place-items-center text-[11px] font-bold num ${
+                      i < 3 ? "bg-[#ea580c] text-white" : "bg-[#f5f5f4] text-[#57534e]"
+                    }`}
+                  >
+                    {i + 1}
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block text-[13px] font-semibold text-[#1c1917] truncate" title={c.name}>
+                      {c.name}
+                    </span>
+                    <span className="mt-1 block h-1.5 rounded-full bg-[#f5f5f4] overflow-hidden">
+                      <span
+                        className="block h-full rounded-full bg-[#ea580c]"
+                        style={{ width: `${(c.total / top10Max) * 100}%`, opacity: 1 - i * 0.06 }}
+                      />
+                    </span>
+                  </span>
+                  <span className="text-right">
+                    <span className="block text-sm font-extrabold text-[#1c1917] num">{fmtNum(c.total)}</span>
+                    <span className="block text-[11px] text-[#57534e] num">
+                      {scopedTotal ? ((c.total / scopedTotal) * 100).toFixed(1) : 0}%
+                    </span>
                   </span>
                 </button>
-              );
-            })}
-          </div>
-        </div>
+              </li>
+            ))}
+          </ol>
+        )}
       </section>
-
-      {/* ---------------- จำนวนเงินรายเดือน ---------------- */}
-      <MonthlyMoneyChart finance={finance} year={activeYear} month={month} onSelectMonth={setMonth} />
 
       {/* ---------------- Drawer รายละเอียดบริษัท ---------------- */}
       {selected && (
