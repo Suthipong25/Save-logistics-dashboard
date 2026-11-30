@@ -333,8 +333,7 @@ export function StagingUploadView({
           const opDate = isExportJob
             ? r.etd || r.submitDate || r.eta || ""
             : r.eta || r.submitDate || r.etd || "";
-          const isPastOrOld =
-            !existsInMaster && Boolean(opDate && opDate < "2026-11-01");
+          const isPastOrOld = false;
           const isBlankDummy =
             !existsInMaster &&
             !r.containerType &&
@@ -749,15 +748,6 @@ export function StagingUploadView({
         continue;
       }
 
-      const isExp =
-        stg.jobNo.startsWith("SE") ||
-        stg.jobNo.startsWith("SHSE") ||
-        stg.jobNo.startsWith("AE") ||
-        stg.jobNo.startsWith("SHAE");
-      const opDate = isExp
-        ? stg.etd || stg.submitDate || stg.eta || ""
-        : stg.eta || stg.submitDate || stg.etd || "";
-      if (opDate && opDate < "2026-11-01") continue;
       if (stg.isBlankDummy) continue;
 
       applyNew++;

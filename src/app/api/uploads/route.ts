@@ -404,7 +404,7 @@ export async function POST(req: NextRequest) {
               ? String(r.etd || r.submitDate || r.eta || "")
               : String(r.eta || r.submitDate || r.etd || "");
 
-            const isPastOrOld = !exists && Boolean(opDate && opDate < "2026-11-01");
+            const isPastOrOld = false;
             const isBlankDummy = !exists && !r.containerType && !r.grossWeight && !r.bl && !r.commodity;
             const isGenuineNew = !exists && !isPastOrOld && !isBlankDummy;
 

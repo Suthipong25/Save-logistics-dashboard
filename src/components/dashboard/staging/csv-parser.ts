@@ -147,8 +147,7 @@ export function parseCSVText(
     const opDate = isExpJob
       ? etd || submitDate || eta || ""
       : eta || submitDate || etd || "";
-    const isPastOrOld =
-      !existsInMaster && Boolean(opDate && opDate < "2026-11-01");
+    const isPastOrOld = false;
     const isBlankDummy =
       !existsInMaster &&
       !clean(cols[idxCntr]) &&
