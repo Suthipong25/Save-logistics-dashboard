@@ -24,7 +24,8 @@ import {
 } from "@/lib/db";
 import { parseUploadedExcelBuffer, stripModeSuffix } from "@/lib/excel-parser";
 import { verifyWriteRequest } from "@/lib/auth";
-import { JobRecord, TransportRecord } from "@/types/dashboard";
+import { parseFinanceReport, diffFinance, saveFinance, isFinanceRecord } from "@/lib/finance-report";
+import { FinanceRecord, JobRecord, TransportRecord } from "@/types/dashboard";
 import {
   mergeStagingJobRows,
   syncJobsToLocalMirror,
@@ -106,6 +107,18 @@ async function persistUpload(
 
 const saveFailed = (error: string) => NextResponse.json({ ok: false, error }, { status: 500 });
 
+/** ข้อมูลการเงินเก็บเป็นไฟล์ในเครื่องเท่านั้น คืนข้อความผิดพลาดเมื่อบันทึกไม่ได้ */
+function persistFinance(records: FinanceRecord[]): string | null {
+  if (IS_VERCEL) return "บันทึกข้อมูลการเงินบน Vercel ไม่ได้ เพราะเก็บเป็นไฟล์ในเครื่องเท่านั้น";
+  try {
+    saveFinance(records);
+    return null;
+  } catch (err) {
+    console.error("[UPLOAD] Finance save failed:", err);
+    return "บันทึกข้อมูลการเงินลง data/finance.json ไม่สำเร็จ";
+  }
+}
+
 export async function POST(req: NextRequest) {
   try {
     const authResult = await verifyWriteRequest(req);
@@ -173,6 +186,20 @@ export async function POST(req: NextRequest) {
           upsertedJobs: jobsToUpsert.length,
           jobs: fresh.jobs,
           message: `บันทึกข้อมูล ${jobsToUpsert.length} รายการลง${savedTo()}เรียบร้อยแล้ว`,
+        });
+      }
+
+      if (body.action === "apply_finance") {
+        const records: unknown[] = Array.isArray(body.records) ? body.records : [];
+        if (records.length === 0 || !records.every(isFinanceRecord)) {
+          return NextResponse.json({ ok: false, error: "ข้อมูลการเงินไม่ถูกต้อง" }, { status: 400 });
+        }
+        const saveError = persistFinance(records as FinanceRecord[]);
+        if (saveError) return saveFailed(saveError);
+        return NextResponse.json({
+          ok: true,
+          saved: true,
+          message: `บันทึกข้อมูลการเงิน ${records.length} งานเรียบร้อยแล้ว`,
         });
       }
 
@@ -251,6 +278,7 @@ export async function POST(req: NextRequest) {
       const combinedTripsMap = new Map<string, any>();
       const combinedJobsMap = new Map<string, any>();
       const joinToPrimaryMap = new Map<string, string>();
+      const financeMap = new Map<string, FinanceRecord>();
 
       for (const file of rawFileList) {
         const bytes = await file.arrayBuffer();
@@ -273,6 +301,22 @@ export async function POST(req: NextRequest) {
             },
             { status: 400 }
           );
+        }
+
+        // รายงานกำไรรายชิปเมนท์ ต้องตรวจก่อน ไม่ให้ถูกอ่านเป็นรายงานงานขนส่ง
+        const financeRows = parseFinanceReport(buffer);
+        if (financeRows) {
+          if (financeRows.length === 0) unreadFiles.push(file.name);
+          financeRows.forEach((r) => financeMap.set(r.jobNo, r));
+          fileResults.push({
+            name: file.name,
+            fileType: "finance",
+            fileTypeLabel: "รายงานรายรับ-ต้นทุน (Summary Shipment By Profit)",
+            isTransport: false,
+            totalRows: financeRows.length,
+            actionableCount: financeRows.length,
+          });
+          continue;
         }
 
         // Daily / Departmental reports
@@ -462,6 +506,11 @@ export async function POST(req: NextRequest) {
         );
       }
 
+      const financeRecords = Array.from(financeMap.values());
+      const finance = financeRecords.length
+        ? { records: financeRecords, summary: diffFinance(financeRecords) }
+        : undefined;
+
       // If Auto-Apply is requested: save immediately without waiting for preview
       if (autoApply) {
         const actionableJobsToApply: JobRecord[] = [];
@@ -487,18 +536,24 @@ export async function POST(req: NextRequest) {
           createSnapshot: true,
         });
         if (saveError) return saveFailed(saveError);
+        if (finance) {
+          const financeError = persistFinance(financeRecords);
+          if (financeError) return saveFailed(financeError);
+        }
 
         const fresh = await readAfterSave();
 
         return NextResponse.json({
           ok: true,
           autoApplied: true,
+          financeSaved: financeRecords.length,
+          financeOnly: Boolean(finance) && !allJobRows.length && !allTransportTrips.length,
           filesCount: rawFileList.length,
           files: fileResults,
           jobsUpdated: actionableJobsToApply.length,
           transportUpdated: actionableTripsToApply.length,
           ...fresh,
-          message: `${unreadWarning ? `⚠️ ${unreadWarning} • ` : ""}บันทึกอัตโนมัติ: อัปเดตงาน ${actionableJobsToApply.length} รายการ และเที่ยวรถ ${actionableTripsToApply.length} เที่ยว ลง${savedTo()}`,
+          message: `${unreadWarning ? `⚠️ ${unreadWarning} • ` : ""}บันทึกอัตโนมัติ: อัปเดตงาน ${actionableJobsToApply.length} รายการ และเที่ยวรถ ${actionableTripsToApply.length} เที่ยว ลง${savedTo()}${finance ? ` • ข้อมูลการเงิน ${financeRecords.length} งาน` : ""}`,
         });
       }
 
@@ -518,6 +573,7 @@ export async function POST(req: NextRequest) {
         totalRows: allJobRows.length,
         rows: allJobRows,
         transportTrips: allTransportTrips,
+        finance,
         message: `อ่านข้อมูลสำเร็จ ${rawFileList.length - unreadFiles.length} ไฟล์ (${allJobRows.length} งาน • ${allTransportTrips.length} เที่ยวรถ)`,
       });
     }

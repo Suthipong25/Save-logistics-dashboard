@@ -1,6 +1,8 @@
 "use client";
 
 import React, { useState, useMemo } from "react";
+import { useRouter } from "next/navigation";
+import FinanceImportCard, { FinancePreview } from "./staging/FinanceImportCard";
 import { JobRecord, TransportRecord } from "@/types/dashboard";
 import {
   buildUpdatedJob,
@@ -85,6 +87,35 @@ export function StagingUploadView({
       if (saved === "true") setAutoApplyOnDrop(true);
     } catch {}
   }, []);
+
+  // Finance Staging State (Summary Shipment By Profit)
+  const router = useRouter();
+  const [financePreview, setFinancePreview] = useState<FinancePreview | null>(null);
+  const [savingFinance, setSavingFinance] = useState(false);
+
+  const handleConfirmFinance = async () => {
+    if (!financePreview) return;
+    setSavingFinance(true);
+    try {
+      const response = await fetch("/api/uploads", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "apply_finance", records: financePreview.records }),
+      });
+      const result = await response.json();
+      if (!response.ok || !result.ok) {
+        throw new Error(result.error || "ไม่สามารถบันทึกข้อมูลการเงินได้");
+      }
+      setFinancePreview(null);
+      router.refresh(); // ให้หน้า Revenue / Cost / Profit อ่านข้อมูลใหม่
+      showToast(result.message);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err);
+      showToast(`บันทึกข้อมูลไม่สำเร็จ: ${msg}`);
+    } finally {
+      setSavingFinance(false);
+    }
+  };
 
   // Helper map: Exact Job No & Join No index
   const existingJobMap = useMemo(() => {
@@ -201,6 +232,7 @@ export function StagingUploadView({
     setUploadedFilesList([]);
     setUploadProgress(-1);
     setUploadSummary(null);
+    setFinancePreview(null);
   };
 
   // Upload handler
@@ -216,6 +248,7 @@ export function StagingUploadView({
     setStagingData(null);
     setStagingTransport(null);
     setUploadSummary(null);
+    setFinancePreview(null);
 
     setUploadProgress(1);
 
@@ -254,10 +287,12 @@ export function StagingUploadView({
         setIsProcessing(false);
         const msg =
           data.message || `⚡ ซิงค์อัตโนมัติสำเร็จ ${files.length} ไฟล์!`;
-        if (Array.isArray(data.jobs) && data.jobs.length > 0) {
+        if (data.financeSaved) router.refresh();
+        if (!data.financeOnly && Array.isArray(data.jobs) && data.jobs.length > 0) {
           onApplyUpload(data.jobs, msg);
         }
         if (
+          !data.financeOnly &&
           Array.isArray(data.transport) &&
           data.transport.length > 0 &&
           onApplyTransportUpload
@@ -285,6 +320,7 @@ export function StagingUploadView({
 
       setUploadProgress(4);
       setIsProcessing(false);
+      setFinancePreview(data.finance ?? null);
 
       let parsedTransports: StagingTransportRecord[] = [];
       if (Array.isArray(data.transportTrips) && data.transportTrips.length > 0) {
@@ -639,6 +675,12 @@ export function StagingUploadView({
       const totalUpdateCount =
         parsedJobs.filter((p) => p.actionType === "update").length +
         parsedTransports.filter((t) => !t.isNew).length;
+
+      // ชุดที่มีแต่รายงานการเงิน ใช้การ์ดพรีวิวการเงินแทนสรุปงาน/เที่ยวรถ
+      if (data.finance && !rows.length && !parsedTransports.length) {
+        showToast(data.warning ? `⚠️ ${data.warning}` : data.message);
+        return;
+      }
 
       setUploadSummary({
         fileName:
@@ -1248,6 +1290,15 @@ export function StagingUploadView({
   return (
     <div className="space-y-6">
       {/* 1. TOP DROPZONE & PROGRESS */}
+      {financePreview && (
+        <FinanceImportCard
+          preview={financePreview}
+          saving={savingFinance}
+          onConfirm={handleConfirmFinance}
+          onCancel={() => setFinancePreview(null)}
+        />
+      )}
+
       <StagingDropzone
         autoApplyOnDrop={autoApplyOnDrop}
         setAutoApplyOnDrop={setAutoApplyOnDrop}
