@@ -1,8 +1,9 @@
 "use client";
 
 /**
- * กราฟจำนวนเงินรายเดือน: แท่ง = Cost (แกนซ้าย), เส้น = Profit (แกนขวา สเกลแยก)
- * เดือนที่ขาดทุน: จุดและตัวเลข Profit เป็นสีแดงใต้เส้นศูนย์
+ * กราฟจำนวนเงินรายเดือน:
+ * - แถบบน: กราฟแท่งเปรียบเทียบ Revenue (ส้ม) กับ Cost (เทา) แยกคนละสี
+ * - แถบล่าง: กราฟเส้น Profit (เขียว / จุดแดงเมื่อขาดทุน) แยกออกจากแท่งชัดเจน
  */
 
 import React, { useMemo, useState } from "react";
@@ -17,10 +18,20 @@ interface Props {
   onSelectMonth: (m: number | null) => void;
 }
 
-const COLOR = { cost: "#a8a29e", profit: "#0d7a5f", loss: "#c9252d" };
-const CHART_HEIGHT = 300;
-const PAD_TOP = 36; // ที่ว่างสำหรับตัวเลขบนสุด
-const PAD_BOTTOM = 26; // ที่ว่างสำหรับตัวเลขเดือนที่ขาดทุน
+const COLOR = {
+  revenue: "#ea580c",
+  cost: "#a8a29e",
+  profit: "#0d7a5f",
+  loss: "#c9252d",
+};
+
+const BAR_HEIGHT = 210;
+const BAR_PAD_TOP = 24;
+const BAR_PAD_BOTTOM = 4;
+
+const LINE_HEIGHT = 136;
+const LINE_PAD_TOP = 28;
+const LINE_PAD_BOTTOM = 24;
 
 const baht = (n: number) => `${n < 0 ? "-" : ""}฿${fmtNum(Math.round(Math.abs(n)))}`;
 const short = (n: number) => {
@@ -29,16 +40,14 @@ const short = (n: number) => {
   return n < 0 ? `-${s}` : s;
 };
 
-const INTERVALS = 5; // สองแกนแบ่งจำนวนช่องเท่ากัน เพื่อใช้เส้นกริดร่วมกัน
-
-/** ขีดแกนเป็นเลขกลม INTERVALS ช่อง ครอบคลุมช่วง low ถึง high */
-function axisTicks(low: number, high: number) {
-  const unit = Math.pow(10, Math.floor(Math.log10((high - low) / INTERVALS || 1)));
+/** ขีดแกนเป็นเลขกลมตามจำนวนช่องที่กำหนด ครอบคลุมช่วง low ถึง high */
+function axisTicks(low: number, high: number, intervals: number) {
+  const unit = Math.pow(10, Math.floor(Math.log10((high - low) / intervals || 1)));
   const step = [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10, 15, 20, 25]
     .map((k) => k * unit)
-    .find((v) => Math.ceil(high / v) - Math.floor(low / v) <= INTERVALS)!;
+    .find((v) => Math.ceil(high / v) - Math.floor(low / v) <= intervals)!;
   const first = Math.floor(low / step);
-  return Array.from({ length: INTERVALS + 1 }, (_, i) => (first + i) * step);
+  return Array.from({ length: intervals + 1 }, (_, i) => (first + i) * step);
 }
 
 const axisLabel = (n: number) => {
@@ -82,22 +91,23 @@ export default function MonthlyMoneyChart({ finance, year, month, onSelectMonth 
   const unbilled = rows.filter(
     (r) => !r.revenue && !r.cost && (month === null || Number(r.month!.slice(5, 7)) - 1 === month)
   ).length;
-  const costTicks = axisTicks(0, Math.max(1, ...months.map((m) => m.cost)));
+
+  const moneyTicks = axisTicks(0, Math.max(1, ...months.flatMap((m) => [m.revenue, m.cost])), 5);
   const profitTicks = axisTicks(
     Math.min(0, ...months.map((m) => m.profit)),
-    Math.max(1, ...months.map((m) => m.profit))
+    Math.max(1, ...months.map((m) => m.profit)),
+    4
   );
-  const scaleY = (ticks: number[]) => (v: number) =>
-    PAD_TOP + ((ticks[INTERVALS] - v) / (ticks[INTERVALS] - ticks[0])) * (CHART_HEIGHT - PAD_TOP - PAD_BOTTOM);
-  const yCost = scaleY(costTicks);
-  const yProfit = scaleY(profitTicks);
-  // ตำแหน่งตัวเลข Profit: ปกติอยู่เหนือจุด (ขาดทุนอยู่ใต้จุด) ถ้าชนตัวเลข Cost ให้สลับฝั่ง
-  const pillTop = (m: { cost: number; profit: number }) => {
-    const point = yProfit(m.profit);
-    const costTop = yCost(0) - 18; // ตัวเลข Cost อยู่ที่โคนแท่ง
-    const spots = m.profit < 0 ? [point + 8, point - 24] : [point - 24, point + 8];
-    return spots.find((top) => Math.abs(top - costTop) >= 16) ?? costTop - 18;
+
+  const scaleY = (ticks: number[], height: number, padTop: number, padBottom: number) => (v: number) => {
+    const top = ticks[ticks.length - 1];
+    const bottom = ticks[0];
+    return padTop + ((top - v) / (top - bottom || 1)) * (height - padTop - padBottom);
   };
+
+  const yMoney = scaleY(moneyTicks, BAR_HEIGHT, BAR_PAD_TOP, BAR_PAD_BOTTOM);
+  const yProfit = scaleY(profitTicks, LINE_HEIGHT, LINE_PAD_TOP, LINE_PAD_BOTTOM);
+
   const x = (i: number) => ((i + 0.5) / 12) * 100;
   // เดือนที่ไม่มียอดเลยจะไม่ถูกลากเส้นผ่าน
   const hasData = months.map((m) => m.revenue !== 0 || m.cost !== 0);
@@ -131,10 +141,10 @@ export default function MonthlyMoneyChart({ finance, year, month, onSelectMonth 
       ) : (
         <>
           <div className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-xs text-[#57534e]">
-            <Legend label="Revenue" value={baht(total.revenue)} />
-            <Legend label="Cost (แท่ง · แกนซ้าย)" value={baht(total.cost)} color={COLOR.cost} />
+            <Legend label="Revenue (แท่ง)" value={baht(total.revenue)} color={COLOR.revenue} />
+            <Legend label="Cost (แท่ง)" value={baht(total.cost)} color={COLOR.cost} />
             <Legend
-              label={`Profit (เส้น · แกนขวา)${total.revenue ? ` ${((total.profit / total.revenue) * 100).toFixed(1)}%` : ""}`}
+              label={`Profit (เส้น)${total.revenue ? ` ${((total.profit / total.revenue) * 100).toFixed(1)}%` : ""}`}
               value={baht(total.profit)}
               color={total.profit < 0 ? COLOR.loss : COLOR.profit}
             />
@@ -142,122 +152,174 @@ export default function MonthlyMoneyChart({ finance, year, month, onSelectMonth 
           </div>
 
           <div className="mt-4 overflow-x-auto overflow-y-hidden">
-            <div className="flex items-start min-w-[1000px]">
-              <Axis title="Cost" ticks={costTicks} y={yCost} side="left" />
-              <div className="relative flex-1">
-              <div className="absolute inset-x-0 top-0" style={{ height: CHART_HEIGHT }} aria-hidden="true">
-                {costTicks.map((t) => (
-                  <span
-                    key={t}
-                    className={`absolute inset-x-0 border-t ${t === 0 ? "border-[#a8a29e]" : "border-dashed border-[#e7e5e4]"}`}
-                    style={{ top: yCost(t) }}
-                  />
-                ))}
-              </div>
-              <div className="relative grid grid-cols-12">
-                {months.map((m, i) => {
-                  const active = month === i;
-                  const loss = m.profit < 0;
-                  const label = `${MONTHS[i]} ${year}: Revenue ${baht(m.revenue)}, Cost ${baht(m.cost)}, Profit ${baht(m.profit)}`;
-                  return (
-                    <button
-                      key={i}
-                      type="button"
-                      onClick={() => onSelectMonth(active ? null : i)}
-                      aria-label={label}
-                      aria-pressed={active}
-                      title={label}
-                      className={`flex flex-col items-stretch rounded-lg pb-1.5 cursor-pointer transition-[background-color,opacity] duration-150 hover:bg-[#f8f7f5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#ea580c] ${
-                        active ? "bg-[#fff7ed]" : month !== null ? "opacity-40" : ""
-                      }`}
-                    >
-                      <span className="relative block" style={{ height: CHART_HEIGHT }}>
-                        {hasData[i] ? (
-                          <>
-                            <span
-                              className="absolute left-1/2 -translate-x-1/2 w-[46px] max-w-[80%] rounded-t-md"
-                              style={{ top: yCost(Math.max(0, m.cost)), height: yCost(0) - yCost(Math.max(0, m.cost)), backgroundColor: COLOR.cost }}
-                            />
-                            <span
-                              className="absolute left-1/2 -translate-x-1/2 rounded px-1 text-[11px] leading-4 font-bold num text-[#1c1917] bg-white/90"
-                              style={{ top: yCost(0) - 18 }}
-                            >
-                              {short(m.cost)}
-                            </span>
-                          </>
-                        ) : (
-                          <span className="absolute inset-x-0 text-center text-[11px] text-[#78716c]" style={{ top: yCost(0) - 17 }}>
-                            ·
-                          </span>
-                        )}
-                      </span>
-                      <span className="mt-1 text-center text-[11px] font-semibold text-[#44403c]">{MONTHS[i]}</span>
-                      <span className="mt-1 text-center text-[10.5px] num text-[#78716c]">R {short(m.revenue)}</span>
+            <div className="min-w-[1000px]">
+              {/* 1. กราฟแท่งคู่ Revenue vs Cost */}
+              <div className="flex items-start">
+                <Axis title="Rev / Cost" ticks={moneyTicks} y={yMoney} height={BAR_HEIGHT} />
+                <div className="relative flex-1" style={{ height: BAR_HEIGHT }}>
+                  <div className="absolute inset-0" aria-hidden="true">
+                    {moneyTicks.map((t) => (
                       <span
-                        className="text-center text-[10.5px] font-bold num"
-                        style={{ color: loss ? COLOR.loss : COLOR.profit }}
-                      >
-                        P {short(m.profit)}
-                      </span>
-                    </button>
-                  );
-                })}
+                        key={t}
+                        className={`absolute inset-x-0 border-t ${
+                          t === 0 ? "border-[#a8a29e]" : "border-dashed border-[#e7e5e4]"
+                        }`}
+                        style={{ top: yMoney(t) }}
+                      />
+                    ))}
+                  </div>
+                  <div className="relative grid grid-cols-12 h-full">
+                    {months.map((m, i) => {
+                      const active = month === i;
+                      const dimmed = !active && month !== null;
+                      const label = `${MONTHS[i]} ${year}: Revenue ${baht(m.revenue)}, Cost ${baht(m.cost)}`;
+                      return (
+                        <button
+                          key={i}
+                          type="button"
+                          onClick={() => onSelectMonth(active ? null : i)}
+                          aria-label={label}
+                          aria-pressed={active}
+                          title={label}
+                          className={`relative h-full rounded-t-lg cursor-pointer transition-[background-color,opacity] duration-150 hover:bg-[#f8f7f5]/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#ea580c] ${
+                            dimmed ? "opacity-40" : ""
+                          }`}
+                        >
+                          {hasData[i] ? (
+                            <span
+                              className="absolute inset-x-0 flex items-end justify-center gap-1"
+                              style={{ bottom: BAR_HEIGHT - yMoney(0) }}
+                            >
+                              <span
+                                className="w-[20px] max-w-[38%] rounded-t-md"
+                                style={{
+                                  height: Math.max(2, yMoney(0) - yMoney(Math.max(0, m.revenue))),
+                                  backgroundColor: COLOR.revenue,
+                                }}
+                              />
+                              <span
+                                className="w-[20px] max-w-[38%] rounded-t-md"
+                                style={{
+                                  height: Math.max(2, yMoney(0) - yMoney(Math.max(0, m.cost))),
+                                  backgroundColor: COLOR.cost,
+                                }}
+                              />
+                            </span>
+                          ) : (
+                            <span
+                              className="absolute inset-x-0 text-center text-[11px] text-[#78716c]"
+                              style={{ top: yMoney(0) - 18 }}
+                            >
+                              ·
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
               </div>
 
-              {/* เส้น Profit ซ้อนบนแท่ง: ไม่รับคลิก ให้คลิกทะลุไปที่คอลัมน์เดือน */}
-              <div className="absolute inset-x-0 top-0 pointer-events-none" style={{ height: CHART_HEIGHT }} aria-hidden="true">
-                <svg
-                  className="absolute inset-0 w-full h-full"
-                  viewBox={`0 0 100 ${CHART_HEIGHT}`}
-                  preserveAspectRatio="none"
-                >
-                  {/* เส้นศูนย์ของ Profit (แกนขวา): ต่ำกว่านี้คือขาดทุน */}
-                  <line
-                    x1="0"
-                    x2="100"
-                    y1={yProfit(0)}
-                    y2={yProfit(0)}
-                    stroke={COLOR.loss}
-                    strokeOpacity="0.55"
-                    strokeDasharray="5 4"
-                    vectorEffect="non-scaling-stroke"
-                  />
-                  {/* เส้นขาวรองพื้น ให้เส้นเขียวเด่นบนแท่งสีเทา */}
-                  {["#ffffff", COLOR.profit].map((stroke, layer) => (
-                    <path
-                      key={stroke}
-                      d={path}
-                      fill="none"
-                      stroke={stroke}
-                      strokeWidth={layer === 0 ? 6 : 2.5}
-                      strokeLinejoin="round"
-                      strokeLinecap="round"
-                      vectorEffect="non-scaling-stroke"
-                    />
-                  ))}
-                </svg>
-                {months.map((m, i) => {
-                  if (!hasData[i]) return null;
-                  const loss = m.profit < 0;
-                  const color = loss ? COLOR.loss : COLOR.profit;
-                  return (
-                    <span key={i} className={month !== null && month !== i ? "opacity-40" : ""}>
-                      <span
-                        className="absolute w-2.5 h-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 bg-white"
-                        style={{ left: `${x(i)}%`, top: yProfit(m.profit), borderColor: color }}
-                      />
-                      <span
-                        className="absolute -translate-x-1/2 whitespace-nowrap rounded px-1 text-[11px] leading-4 font-bold num bg-white shadow-xs"
-                        style={{ left: `${x(i)}%`, top: pillTop(m), color }}
-                      >
-                        {short(m.profit)}
-                      </span>
-                    </span>
-                  );
-                })}
+              {/* 2. กราฟเส้น Profit แยกออกจากแท่ง */}
+              <div className="mt-3 pt-3 border-t border-[#f5f5f4] flex items-start">
+                <Axis title="Profit" ticks={profitTicks} y={yProfit} height={LINE_HEIGHT} tone="profit" />
+                <div className="relative flex-1">
+                  <div className="relative" style={{ height: LINE_HEIGHT }}>
+                    <div className="absolute inset-0" aria-hidden="true">
+                      {profitTicks.map((t) => (
+                        <span
+                          key={t}
+                          className={`absolute inset-x-0 border-t ${
+                            t === 0 ? "border-dashed border-[#c9252d]/55" : "border-dashed border-[#e7e5e4]"
+                          }`}
+                          style={{ top: yProfit(t) }}
+                        />
+                      ))}
+                    </div>
+                    <svg
+                      className="absolute inset-0 w-full h-full pointer-events-none"
+                      viewBox={`0 0 100 ${LINE_HEIGHT}`}
+                      preserveAspectRatio="none"
+                      aria-hidden="true"
+                    >
+                      {["#ffffff", COLOR.profit].map((stroke, layer) => (
+                        <path
+                          key={stroke}
+                          d={path}
+                          fill="none"
+                          stroke={stroke}
+                          strokeWidth={layer === 0 ? 5.5 : 2.5}
+                          strokeLinejoin="round"
+                          strokeLinecap="round"
+                          vectorEffect="non-scaling-stroke"
+                        />
+                      ))}
+                    </svg>
+                    {months.map((m, i) => {
+                      if (!hasData[i]) return null;
+                      const loss = m.profit < 0;
+                      const color = loss ? COLOR.loss : COLOR.profit;
+                      const pointTop = yProfit(m.profit);
+                      const pillTop = loss ? pointTop + 8 : pointTop - 22;
+                      return (
+                        <span
+                          key={i}
+                          className={`pointer-events-none ${month !== null && month !== i ? "opacity-40" : ""}`}
+                          aria-hidden="true"
+                        >
+                          <span
+                            className="absolute w-2.5 h-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 bg-white"
+                            style={{ left: `${x(i)}%`, top: pointTop, borderColor: color }}
+                          />
+                          <span
+                            className="absolute -translate-x-1/2 whitespace-nowrap rounded px-1 text-[11px] leading-4 font-bold num bg-white shadow-xs"
+                            style={{ left: `${x(i)}%`, top: pillTop, color }}
+                          >
+                            {short(m.profit)}
+                          </span>
+                        </span>
+                      );
+                    })}
+                  </div>
+
+                  {/* แถบชื่อเดือนและตัวเลขสรุป R / C / P */}
+                  <div className="grid grid-cols-12 mt-1">
+                    {months.map((m, i) => {
+                      const active = month === i;
+                      const dimmed = !active && month !== null;
+                      const loss = m.profit < 0;
+                      const label = `${MONTHS[i]} ${year}: Revenue ${baht(m.revenue)}, Cost ${baht(m.cost)}, Profit ${baht(m.profit)}`;
+                      return (
+                        <button
+                          key={i}
+                          type="button"
+                          onClick={() => onSelectMonth(active ? null : i)}
+                          aria-label={label}
+                          aria-pressed={active}
+                          title={label}
+                          className={`flex flex-col items-center rounded-lg py-1.5 cursor-pointer transition-[background-color,opacity] duration-150 hover:bg-[#f8f7f5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#ea580c] ${
+                            dimmed ? "opacity-40" : ""
+                          }`}
+                        >
+                          <span className={`text-[11px] font-semibold ${active ? "text-[#ea580c] font-bold" : "text-[#44403c]"}`}>
+                            {MONTHS[i]}
+                          </span>
+                          <span className="mt-1 text-[10.5px] num font-medium text-[#ea580c]">
+                            R {short(m.revenue)}
+                          </span>
+                          <span className="text-[10.5px] num text-[#78716c]">C {short(m.cost)}</span>
+                          <span
+                            className="text-[10.5px] font-bold num"
+                            style={{ color: loss ? COLOR.loss : COLOR.profit }}
+                          >
+                            P {short(m.profit)}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
               </div>
-              </div>
-              <Axis title="Profit" ticks={profitTicks} y={yProfit} side="right" />
             </div>
           </div>
 
@@ -275,19 +337,21 @@ interface AxisProps {
   title: string;
   ticks: number[];
   y: (v: number) => number;
-  side: "left" | "right";
+  height: number;
+  tone?: "neutral" | "profit";
 }
 
-function Axis({ title, ticks, y, side }: AxisProps) {
-  const align = side === "left" ? "right-2" : "left-2";
-  const tone = side === "left" ? "text-[#78716c]" : "text-[#0d7a5f] font-semibold";
+function Axis({ title, ticks, y, height, tone = "neutral" }: AxisProps) {
+  const toneClass = tone === "profit" ? "text-[#0d7a5f] font-semibold" : "text-[#78716c]";
   return (
-    <div className="relative w-14 shrink-0" style={{ height: CHART_HEIGHT }} aria-hidden="true">
-      <span className={`absolute top-0 text-[11px] font-bold ${align} ${tone}`}>{title}</span>
+    <div className="relative w-16 shrink-0" style={{ height }} aria-hidden="true">
+      <span className={`absolute top-0 right-2 text-[11px] font-bold ${toneClass}`}>{title}</span>
       {ticks.map((t) => (
         <span
           key={t}
-          className={`absolute -translate-y-1/2 text-[10.5px] num ${align} ${t < 0 ? "text-[#c9252d] font-semibold" : tone}`}
+          className={`absolute right-2 -translate-y-1/2 text-[10.5px] num ${
+            t < 0 ? "text-[#c9252d] font-semibold" : toneClass
+          }`}
           style={{ top: y(t) }}
         >
           {axisLabel(t)}
