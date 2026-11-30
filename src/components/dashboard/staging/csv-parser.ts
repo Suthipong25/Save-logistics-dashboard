@@ -202,7 +202,7 @@ export function parseCSVText(
       if (isCustChanged) customsDiffs.push(`ลูกค้า: ${exCust || "-"} ➔ ${customer}`);
       const exBl = (existing?.mbl || existing?.bl || existing?.hbl || "").trim();
       if (blVal && blVal !== exBl) customsDiffs.push(`BL: ${exBl || "-"} ➔ ${blVal}`);
-      else if (!blVal && exBl && (idxMBL !== -1 || idxHBL !== -1 || isCustChanged)) {
+      else if (!blVal && exBl && !isCustoms && (idxMBL !== -1 || idxHBL !== -1)) {
         customsDiffs.push(`BL: ${exBl} ➔ (ล้างค่า B/L)`);
       }
       const exInv = (existing?.invoiceNo || "").trim();
@@ -266,6 +266,11 @@ export function parseCSVText(
       cbm: cbmVal,
       csName: csVal || undefined,
       bl: blVal || undefined,
+      mbl: rawMbl || undefined,
+      hbl: rawHbl || undefined,
+      hasBlColumn: idxMBL !== -1 || idxHBL !== -1,
+      hasMblColumn: idxMBL !== -1,
+      hasHblColumn: idxHBL !== -1,
       commodity: commVal || undefined,
       isPastOrOld,
       isBlankDummy,

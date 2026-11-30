@@ -321,7 +321,7 @@ function checkJobDiff(
   const exBl = String(matchJob.mbl || matchJob.bl || matchJob.hbl || "").trim();
   if (incBl && incBl !== "—" && incBl !== exBl) {
     metaDiffs.push(`BL: ${exBl || "-"} ➔ ${incBl}`);
-  } else if (!incBl && exBl && (incoming.hasBlColumn || isCustChanged)) {
+  } else if (!incBl && exBl && incoming.hasBlColumn) {
     metaDiffs.push(`BL: ${exBl} ➔ (ล้างค่า B/L)`);
   }
   const incInv = String(incoming.invoiceNo || "").trim();
@@ -455,6 +455,11 @@ function parseFwdSea2Row(rawRows: string[][], idx: MasterIndex) {
         cbm: null,
         csName,
         bl: hbl || mbl,
+        mbl,
+        hbl,
+        hasBlColumn: true,
+        hasMblColumn: true,
+        hasHblColumn: true,
         commodity,
         carrier,
         agent,
@@ -562,6 +567,11 @@ function parseFwdAir2Row(rawRows: string[][], idx: MasterIndex) {
         cbm: null,
         csName,
         bl: hawb || mawb,
+        mbl: mawb,
+        hbl: hawb,
+        hasBlColumn: true,
+        hasMblColumn: true,
+        hasHblColumn: true,
         commodity: "",
         carrier: agent,
         agent,
@@ -945,6 +955,8 @@ function parseSheetRows(
       mbl: rawMbl,
       hbl: rawHbl,
       hasBlColumn: idxMbl !== -1 || idxHbl !== -1,
+      hasMblColumn: idxMbl !== -1,
+      hasHblColumn: idxHbl !== -1,
       commodity: val(idxCommodity),
       actionType,
       isChanged,

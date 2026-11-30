@@ -26,6 +26,9 @@ export interface StagingRecord {
   mbl?: string;
   hbl?: string;
   hasBlColumn?: boolean;
+  /** ไฟล์ต้นทางมีคอลัมน์ MBL / HBL จริง (ใช้ตัดสินว่าค่าว่างคือการล้างค่าหรือไม่) */
+  hasMblColumn?: boolean;
+  hasHblColumn?: boolean;
   isChanged?: boolean;
   commodity?: string;
   carrier?: string;
@@ -143,16 +146,19 @@ export function buildUpdatedJob(existing: JobRecord, stg: any): JobRecord {
   if (stg.carrier) updated.carrier = stg.carrier;
   if (stg.bl && stg.bl !== "—") {
     updated.bl = stg.bl;
-    updated.mbl = stg.mbl || stg.bl;
-  } else if (stg.fileType !== "customs" && !stg.bl && !stg.mbl && !stg.hbl) {
-    updated.bl = "";
-    updated.mbl = "";
-    updated.hbl = "";
+    // ถ้าไฟล์ให้มาแต่ HBL ห้ามคัดลอก HBL ไปเป็น MBL
+    if (!stg.mbl && !stg.hbl) updated.mbl = stg.bl;
   }
   if (stg.mbl && stg.mbl !== "—") updated.mbl = stg.mbl;
-  else if (stg.fileType !== "customs" && stg.hasBlColumn && !stg.mbl) updated.mbl = "";
   if (stg.hbl && stg.hbl !== "—") updated.hbl = stg.hbl;
-  else if (stg.fileType !== "customs" && stg.hasBlColumn && !stg.hbl) updated.hbl = "";
+  // ล้างค่าเฉพาะคอลัมน์ที่ไฟล์มีจริงแต่เว้นว่าง ไฟล์ที่ไม่มีคอลัมน์นั้นต้องไม่แตะข้อมูลเดิม
+  if (stg.fileType !== "customs") {
+    const clearMbl = Boolean(stg.hasMblColumn && !stg.mbl);
+    const clearHbl = Boolean(stg.hasHblColumn && !stg.hbl);
+    if (clearMbl) updated.mbl = "";
+    if (clearHbl) updated.hbl = "";
+    if ((clearMbl || clearHbl) && !stg.bl) updated.bl = updated.mbl || updated.hbl || "";
+  }
   if (stg.invoiceNo && stg.invoiceNo !== "—") updated.invoiceNo = stg.invoiceNo;
   if (stg.csName && stg.csName !== "—") updated.csName = stg.csName;
   if (
@@ -239,7 +245,9 @@ export function buildNewJob(stg: any, currentTotalJobs: number): JobRecord {
   const finalDate = isExp
     ? stg.etd || stg.submitDate || stg.eta
     : stg.eta || stg.submitDate || stg.etd;
-  const opMonth = finalDate ? finalDate.slice(0, 7) : "2026-11";
+  const opMonth = finalDate
+    ? finalDate.slice(0, 7)
+    : new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 7);
   const resolvedStatus = (
     stg.hasExplicitStatus && stg.status
       ? stg.status
@@ -277,7 +285,7 @@ export function buildNewJob(stg: any, currentTotalJobs: number): JobRecord {
     etd: stg.etd || null,
     eta: stg.eta || null,
     month: opMonth,
-    year: 2026,
+    year: Number(opMonth.slice(0, 4)),
     ageDays: null,
     flags: [],
     jobDate: finalDate || null,

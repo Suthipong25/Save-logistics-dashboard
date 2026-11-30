@@ -22,7 +22,7 @@
 import React, { useMemo } from "react";
 import { JobRecord, TransportRecord } from "@/types/dashboard";
 import {
-  MONTH_FILTER_OPTIONS,
+  MONTHS,
   fmtNum,
   fmtMonth,
   getJobMonth,
@@ -56,6 +56,9 @@ export interface OverviewViewProps {
   monthFilter: string;
   /** ฟังก์ชันเปลี่ยนตัวกรองเดือน */
   setMonthFilter: (m: string) => void;
+  /** ปีที่เลือกดู (null = ปีล่าสุดที่มีข้อมูล) */
+  year: number | null;
+  setYear: (y: number) => void;
   /** ฟังก์ชันเปิดดูรายละเอียดงานผ่าน Drawer */
   onSelectJobNo: (jobNo: string) => void;
   /** ฟังก์ชันนำทางไปยังตารางงานทั้งหมด (สามารถส่ง overdueOnly = true ได้) */
@@ -67,9 +70,38 @@ export default function OverviewView({
   transport = [],
   monthFilter,
   setMonthFilter,
+  year,
+  setYear,
   onSelectJobNo,
   onNavigateJobs,
 }: OverviewViewProps) {
+  // ปีที่มีข้อมูล (ล่าสุดก่อน) ถ้าเลือกเดือนไว้ ปีต้องตรงกับเดือนนั้น
+  const years = useMemo(() => {
+    const set = new Set<number>();
+    jobs.forEach((j) => {
+      const m = getJobMonth(j);
+      if (m) set.add(Number(m.slice(0, 4)));
+    });
+    return Array.from(set).sort((a, b) => b - a);
+  }, [jobs]);
+  const activeYear =
+    monthFilter !== "all"
+      ? Number(monthFilter.slice(0, 4))
+      : year !== null && years.includes(year)
+      ? year
+      : years[0] ?? new Date().getFullYear();
+  const yearJobs = useMemo(
+    () => jobs.filter((j) => getJobMonth(j)?.startsWith(`${activeYear}-`)),
+    [jobs, activeYear]
+  );
+  const monthOptions = [
+    { key: "all", label: "ทุกเดือน" },
+    ...MONTHS.map((m, i) => ({
+      key: `${activeYear}-${String(i + 1).padStart(2, "0")}`,
+      label: `${m} ${String(activeYear).slice(2)}`,
+    })),
+  ];
+
   /* ==========================================================================
    * 1. COMPUTED STATISTICS (MEMOIZED)
    * คำนวณสรุปสถิติ KPI ตามเงื่อนไขเดือนที่เลือก เพื่อให้ Dashboard อัปเดตทันที
@@ -77,8 +109,8 @@ export default function OverviewView({
   const stats = useMemo(() => {
     const targetJobs =
       monthFilter === "all"
-        ? jobs
-        : jobs.filter((j) => getJobMonth(j) === monthFilter);
+        ? yearJobs
+        : yearJobs.filter((j) => getJobMonth(j) === monthFilter);
 
     // 1.1 นับจำนวนงานตามสถานะหลัก
     const byStatus: Record<string, number> = {
@@ -157,7 +189,7 @@ export default function OverviewView({
       string,
       { month: string; total: number; completed: number }
     >();
-    for (const job of jobs) {
+    for (const job of yearJobs) {
       const mKey = getJobMonth(job);
       if (!mKey) continue;
 
@@ -169,11 +201,11 @@ export default function OverviewView({
       if (job.status === "Completed") m.completed += 1;
     }
     const months = Array.from(monthMap.values())
-      .filter((m) => m.month >= "2026-06" && m.month <= "2026-12")
+      .filter((m) => m.month >= `${activeYear}-06`)
       .sort((a, b) => a.month.localeCompare(b.month));
 
     // คำนวณงานค้างเลยกำหนด
-    const allOverdueJobs = jobs
+    const allOverdueJobs = yearJobs
       .map((j) => ({ ...j, _age: daysOpen(j) }))
       .filter((j) => isOpen(j) && j._age !== null && j._age > 0)
       .sort((a, b) => (b._age || 0) - (a._age || 0));
@@ -207,7 +239,7 @@ export default function OverviewView({
       shipmentCount,
       transportCount,
       totalWithTransport,
-      allJobsCount: jobs.length,
+      allJobsCount: yearJobs.length,
       allTransportCount: transport.length,
       completed,
       open,
@@ -226,7 +258,7 @@ export default function OverviewView({
       months,
       exceptions,
     };
-  }, [jobs, transport, monthFilter]);
+  }, [yearJobs, activeYear, transport, monthFilter]);
 
   /* ==========================================================================
    * 1.1 MULTI-SERVICE & TRANSPORT TREND DATA (12 เดือน & รายวัน 1-31)
@@ -273,20 +305,25 @@ export default function OverviewView({
 
   const buildMonths = (list: JobRecord[]) =>
     Array.from({ length: 12 }, (_, idx) => {
-      const mKey = `2026-${String(idx + 1).padStart(2, "0")}`;
+      const mKey = `${activeYear}-${String(idx + 1).padStart(2, "0")}`;
       return {
         key: mKey,
         label: THAI_MONTH_SHORT[idx],
-        fullLabel: `${THAI_MONTH_NAMES[idx]} 2026`,
+        fullLabel: `${THAI_MONTH_NAMES[idx]} ${activeYear}`,
         ...countByService(list.filter((j) => getJobMonth(j) === mKey)),
       };
     });
 
-  const activeTargetMonth = monthFilter === "all" ? "2026-11" : monthFilter;
+  // เดือนเริ่มต้นของกราฟรายวัน: เดือนล่าสุดที่มีงานและยังไม่เกินเดือนปัจจุบัน
+  const dataMonths = yearJobs.map((j) => getJobMonth(j)!).sort();
+  const nowMonth = new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 7);
+  const defaultMonth =
+    dataMonths.filter((m) => m <= nowMonth).pop() ?? dataMonths.pop() ?? `${activeYear}-01`;
+  const activeTargetMonth = monthFilter === "all" ? defaultMonth : monthFilter;
 
   const buildDaily = (list: JobRecord[]) => {
     const [year, month] = activeTargetMonth.split("-").map(Number);
-    const daysInMonth = new Date(year || 2026, month || 11, 0).getDate();
+    const daysInMonth = new Date(year, month, 0).getDate();
     const monthJobs = list.filter((j) => getJobMonth(j) === activeTargetMonth);
     const monthName = THAI_MONTH_SHORT[(month || 11) - 1] || "";
     return Array.from({ length: daysInMonth }, (_, idx) => {
@@ -295,7 +332,7 @@ export default function OverviewView({
       return {
         key: dKey,
         label: String(day),
-        fullLabel: `วันที่ ${day} ${monthName} 2026`,
+        fullLabel: `วันที่ ${day} ${monthName} ${activeYear}`,
         ...countByService(monthJobs.filter((j) => jobDayKey(j).startsWith(dKey))),
       };
     });
@@ -304,22 +341,22 @@ export default function OverviewView({
   // ข้อมูลกราฟ Overall (รวมทุกสถานะงาน ทั้งรายวัน 1-31 และรายเดือน 1-12)
   const overallChart = useMemo(
     () => ({
-      months: buildMonths(jobs),
-      daily: buildDaily(jobs),
+      months: buildMonths(yearJobs),
+      daily: buildDaily(yearJobs),
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [jobs, activeTargetMonth]
+    [yearJobs, activeTargetMonth]
   );
 
   // ข้อมูล 4 กราฟแยกตามสถานะงาน
   const stageCharts = useMemo(
     () =>
       STAGE_CHARTS.map((s) => {
-        const list = jobs.filter((j) => classifyJob(j) === s.key);
+        const list = yearJobs.filter((j) => classifyJob(j) === s.key);
         return { ...s, months: buildMonths(list), daily: buildDaily(list) };
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [jobs, activeTargetMonth]
+    [yearJobs, activeTargetMonth]
   );
 
   /* ==========================================================================
@@ -330,6 +367,29 @@ export default function OverviewView({
       {/* SECTION 1: FREIGHT TIMELINE SCRUBBER (แถบเลือกเดือนปฏิบัติการ) */}
       <div className="bg-white rounded-xl border border-slate-200/90 p-3.5 px-5 flex flex-wrap items-center justify-between gap-3 shadow-xs">
         <div className="flex flex-wrap items-center gap-3">
+          <div
+            className="inline-flex rounded-lg border border-[#d6d3d1] overflow-hidden text-xs font-semibold bg-white"
+            role="group"
+            aria-label="ตัวกรองปี"
+          >
+            {years.map((y) => (
+              <button
+                key={y}
+                type="button"
+                aria-pressed={activeYear === y}
+                onClick={() => {
+                  setYear(y);
+                  setMonthFilter("all");
+                }}
+                className={`px-3.5 h-9 border-l first:border-l-0 border-[#e7e5e4] cursor-pointer num ${
+                  activeYear === y ? "bg-[#1c1917] text-white" : "text-[#44403c] hover:bg-[#f8f7f5]"
+                }`}
+              >
+                {y}
+              </button>
+            ))}
+          </div>
+
           <div className="flex items-center gap-2 text-slate-700 font-semibold text-xs tracking-wide uppercase">
             <Calendar className="w-4 h-4 text-[#ea580c]" />
             <span>รอบเดือนปฏิบัติการ:</span>
@@ -340,14 +400,17 @@ export default function OverviewView({
             role="group"
             aria-label="ตัวกรองรอบเดือนปฏิบัติการ"
           >
-            {MONTH_FILTER_OPTIONS.map((opt) => {
+            {monthOptions.map((opt) => {
               const active = monthFilter === opt.key;
               return (
                 <button
                   key={opt.key}
                   type="button"
                   aria-pressed={active}
-                  onClick={() => setMonthFilter(opt.key)}
+                  onClick={() => {
+                    setYear(activeYear);
+                    setMonthFilter(opt.key);
+                  }}
                   className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-[background-color,color,box-shadow] duration-150 cursor-pointer ${
                     active
                       ? "bg-[#1c1917] text-white shadow-xs"
@@ -363,7 +426,7 @@ export default function OverviewView({
 
         <div className="text-xs text-slate-500 font-mono flex items-center gap-2">
           <span>
-            แสดงผล: <strong>{monthFilter === "all" ? "ทั้งหมด 12 เดือน" : fmtMonth(monthFilter)}</strong>
+            แสดงผล: <strong>{monthFilter === "all" ? `ทั้งปี ${activeYear}` : fmtMonth(monthFilter)}</strong>
           </span>
           <span className="text-slate-300">•</span>
           <span>
@@ -398,7 +461,12 @@ export default function OverviewView({
           monthsData={overallChart.months}
           dailyData={overallChart.daily}
           activeMonth={monthFilter}
-          onSelectMonth={(m) => setMonthFilter(m)}
+          year={activeYear}
+          defaultMonth={defaultMonth}
+          onSelectMonth={(m) => {
+            setYear(activeYear);
+            setMonthFilter(m);
+          }}
         />
       </section>
 
@@ -407,7 +475,7 @@ export default function OverviewView({
         <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
           <div>
             <h2 className="text-[16px] font-bold text-[#1c1917]">
-              แนวโน้มปริมาณงานตามสถานะ 2026
+              แนวโน้มปริมาณงานตามสถานะ {activeYear}
             </h2>
             <p className="text-xs text-slate-500 mt-1">
               {monthFilter === "all"
@@ -434,7 +502,12 @@ export default function OverviewView({
                 monthsData={s.months}
                 dailyData={s.daily}
                 activeMonth={monthFilter}
-                onSelectMonth={(m) => setMonthFilter(m)}
+                year={activeYear}
+                defaultMonth={defaultMonth}
+                onSelectMonth={(m) => {
+                  setYear(activeYear);
+                  setMonthFilter(m);
+                }}
               />
             </div>
           ))}
@@ -444,7 +517,10 @@ export default function OverviewView({
       {/* SECTION 5: ACTIONABLE OVERDUE EXCEPTIONS TABLE */}
       <OverdueJobsTable
         monthFilter={monthFilter}
-        setMonthFilter={setMonthFilter}
+        setMonthFilter={(m) => {
+          setYear(activeYear);
+          setMonthFilter(m);
+        }}
         stats={stats}
         onSelectJobNo={onSelectJobNo}
         onNavigateJobs={onNavigateJobs}

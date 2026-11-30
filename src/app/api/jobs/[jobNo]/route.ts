@@ -191,19 +191,20 @@ export async function PATCH(
     sourceRow,
     expectedVersion: currentVersion,
     excelColMap: cols,
-    changes: {
-      status: body.status,
-      statusDetail: body.statusDetail,
-      etd: body.etd,
-      eta: body.eta,
-      draftDate: body.draftDate,
-      customsDate: body.customsDate,
-      doDate: body.doDate,
-      clearDate: body.clearDate,
-      advanceDate: body.advanceDate,
-      updateStatus: body.updateStatus,
-      remark: body.remark,
-    },
+    // ส่งเฉพาะฟิลด์ที่ผ่าน whitelist และถูกบันทึกจริง (ห้ามใช้ body ดิบ)
+    changes: Object.fromEntries(
+      [
+        "etd",
+        "eta",
+        "draftDate",
+        "customsDate",
+        "doDate",
+        "clearDate",
+        "advanceDate",
+        "updateStatus",
+        "remark",
+      ].map((k) => [k, sanitizedPatch[k]])
+    ),
   };
 
   const n8nWebhookUrl = process.env.N8N_EDIT_WEBHOOK_URL;
@@ -224,6 +225,8 @@ export async function PATCH(
           "X-Signature": signature,
         },
         body: rawBody,
+        // ฐานข้อมูลบันทึกแล้ว ไม่ให้ n8n ที่ค้างทำให้ผู้ใช้เข้าใจว่าบันทึกไม่สำเร็จ
+        signal: AbortSignal.timeout(10_000),
       });
       syncedViaN8n = resp.ok;
     } catch {

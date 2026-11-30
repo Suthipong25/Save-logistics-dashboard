@@ -48,7 +48,7 @@ export function OverdueJobsTable({
             {stats.isShowingAllFallback ? (
               <span className="text-amber-700 font-medium inline-flex items-center gap-1.5">
                 <span className="w-2 h-2 rounded-full bg-amber-500 inline-block" />
-                รอบเดือน {fmtMonth(monthFilter)} ปิดงานครบ 100% แล้ว · แสดงงานค้างจากทั้งระบบ ({stats.allOverdueCount} งาน)
+                รอบเดือน {fmtMonth(monthFilter)} ปิดงานครบ 100% แล้ว · แสดงงานค้างทั้งปีที่เลือก ({stats.allOverdueCount} งาน)
               </span>
             ) : (
               `รายการงานสถานะ Booking, Control และ Waiting ที่ผ่านกำหนด ETA/ETD แล้ว (${stats.overdue} งาน)`
@@ -62,7 +62,7 @@ export function OverdueJobsTable({
               onClick={() => setMonthFilter("all")}
               className="px-2.5 py-1.5 rounded-[6px] border border-[#cbd5e1] bg-white hover:bg-slate-50 text-[12px] font-semibold text-[#9a3412] cursor-pointer shadow-2xs"
             >
-              ดูงานค้างทั้งระบบ ({stats.allOverdueCount})
+              ดูงานค้างทั้งปี ({stats.allOverdueCount})
             </button>
           )}
           <button

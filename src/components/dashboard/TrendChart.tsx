@@ -53,6 +53,10 @@ export interface TrendChartProps {
   activeMonth: string;
   /** ฟังก์ชันเปลี่ยนเดือนที่เลือก */
   onSelectMonth: (m: string) => void;
+  /** ปีที่กำลังแสดง */
+  year: number;
+  /** เดือน (YYYY-MM) ที่ใช้ในกราฟรายวันเมื่อยังไม่ได้เลือกเดือน */
+  defaultMonth: string;
   /** โหมดกราฟเล็ก: ซ่อนแถบควบคุม/legend และแสดงเป็นแผนภูมิแท่งเสมอ */
   compact?: boolean;
   /** โหมดเริ่มต้น ("months" | "daily") */
@@ -107,6 +111,8 @@ export default function TrendChart({
   dailyData,
   activeMonth,
   onSelectMonth,
+  year,
+  defaultMonth,
   compact = false,
   defaultViewMode,
   title,
@@ -249,10 +255,10 @@ export default function TrendChart({
 
   // ชื่อเดือนที่กำลังเลือก
   const selectedMonthLabel = useMemo(() => {
-    if (activeMonth === "all") return "ภาพรวม 12 เดือน (2026)";
+    if (activeMonth === "all") return `ภาพรวม 12 เดือน (${year})`;
     const found = monthsData.find((m) => m.key === activeMonth);
     return found ? found.fullLabel : activeMonth;
-  }, [activeMonth, monthsData]);
+  }, [activeMonth, monthsData, year]);
 
   return (
     <div className={`flex flex-col h-full justify-between ${compact ? "gap-2" : "gap-4"}`}>
@@ -295,7 +301,7 @@ export default function TrendChart({
               setViewMode("daily");
               setHoverIndex(null);
               if (activeMonth === "all") {
-                onSelectMonth("2026-11");
+                onSelectMonth(defaultMonth);
               }
             }}
             className={`px-3.5 py-1.5 rounded-[6px] transition-[background-color,color,box-shadow] duration-150 cursor-pointer flex items-center gap-2 ${
@@ -332,7 +338,7 @@ export default function TrendChart({
               <span className="text-[#44403c] font-medium hidden sm:inline">เดือน:</span>
               <select
                 aria-label="เลือกเดือนสำหรับดูแผนภูมิแท่งรายวัน"
-                value={activeMonth === "all" ? "2026-11" : activeMonth}
+                value={activeMonth === "all" ? defaultMonth : activeMonth}
                 onChange={(e) => {
                   onSelectMonth(e.target.value);
                   setHoverIndex(null);

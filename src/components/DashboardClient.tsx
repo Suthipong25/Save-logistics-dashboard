@@ -185,6 +185,7 @@ export default function DashboardClient({
 
   // ตัวกรองเดือนส่วนกลาง (แชร์ระหว่าง Overview และ Jobs Table)
   const [monthFilter, setMonthFilter] = useState<string>("all");
+  const [overviewYear, setOverviewYear] = useState<number | null>(null);
 
   // ตัวเลือกส่งต่อการกรองเฉพาะงานเกินกำหนดจากหน้า Overview ไปยัง Jobs Table
   const [jobsOverdueOnly, setJobsOverdueOnly] = useState<boolean>(false);
@@ -461,14 +462,6 @@ export default function DashboardClient({
          * PAGE BODY: RENDER DYNAMIC VIEW ACCORDING TO ACTIVE PAGE
          * ------------------------------------------------------------------ */}
         <main className="p-4 lg:p-8 max-w-[1600px] w-full mx-auto">
-          {dataWarning && (
-            <div
-              role="alert"
-              className="mb-4 rounded-lg border border-[#f59e0b] bg-[#fef3c7] px-4 py-3 text-sm font-semibold text-[#92400e]"
-            >
-              {dataWarning}
-            </div>
-          )}
           <div key={page} className="animate-view-in space-y-6">
             {/* VIEW 1: EXECUTIVE OVERVIEW */}
             {page === "overview" && (
@@ -477,6 +470,8 @@ export default function DashboardClient({
                 transport={transport}
                 monthFilter={monthFilter}
                 setMonthFilter={setMonthFilter}
+                year={overviewYear}
+                setYear={setOverviewYear}
                 onSelectJobNo={(jobNo) => setSelectedJobNo(jobNo)}
                 onNavigateJobs={(overdueOnly) => {
                   setJobsOverdueOnly(Boolean(overdueOnly));

@@ -503,10 +503,10 @@ export function StagingUploadView({
           }
           const incBl = String(r.bl || r.mbl || r.hbl || "").trim();
           const exBl = String(existing?.mbl || existing?.bl || existing?.hbl || "").trim();
-          const hasBlCol = Boolean(r.hasBlColumn || !rowIsCustoms);
+          const hasBlCol = Boolean(r.hasBlColumn) && !rowIsCustoms;
           if (existsInMaster && incBl && incBl !== "—" && incBl !== exBl) {
             metaDiffs.push(`BL: ${exBl || "-"} ➔ ${incBl}`);
-          } else if (existsInMaster && !incBl && exBl && (hasBlCol || isCustChanged)) {
+          } else if (existsInMaster && !incBl && exBl && hasBlCol) {
             metaDiffs.push(`BL: ${exBl} ➔ (ล้างค่า B/L)`);
           }
           const incInv = String(r.invoiceNo || "").trim();
@@ -612,7 +612,9 @@ export function StagingUploadView({
             bl: r.bl || undefined,
             mbl: r.mbl || undefined,
             hbl: r.hbl || undefined,
-            hasBlColumn: Boolean(r.hasBlColumn || !rowIsCustoms),
+            hasBlColumn: Boolean(r.hasBlColumn),
+            hasMblColumn: Boolean(r.hasMblColumn),
+            hasHblColumn: Boolean(r.hasHblColumn),
             commodity: r.commodity || undefined,
             carrier: r.carrier || undefined,
             vessel: r.vessel || r.feeder || undefined,

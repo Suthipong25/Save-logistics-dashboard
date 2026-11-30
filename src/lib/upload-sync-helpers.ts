@@ -88,6 +88,8 @@ export function mergeStagingJobRows(prev: any, incoming: any) {
     merged.flightTime = incoming.flightTime;
   if (incoming.linerBooking) merged.linerBooking = incoming.linerBooking;
   if (incoming.hasBlColumn) merged.hasBlColumn = true;
+  if (incoming.hasMblColumn) merged.hasMblColumn = true;
+  if (incoming.hasHblColumn) merged.hasHblColumn = true;
   if (incoming.bl && incoming.bl !== "—") merged.bl = incoming.bl;
   if (incoming.mbl && incoming.mbl !== "—") merged.mbl = incoming.mbl;
   if (incoming.hbl && incoming.hbl !== "—") merged.hbl = incoming.hbl;
