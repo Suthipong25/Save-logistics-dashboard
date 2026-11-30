@@ -67,8 +67,8 @@ function readStored(): FinanceRecord[] {
   return fs.existsSync(p) ? JSON.parse(fs.readFileSync(p, "utf-8")) : [];
 }
 
-export function diffFinance(records: FinanceRecord[]) {
-  const stored = new Map(readStored().map((r) => [r.jobNo, r]));
+export function diffFinance(records: FinanceRecord[], storedRecords?: FinanceRecord[]) {
+  const stored = new Map((storedRecords ?? readStored()).map((r) => [r.jobNo, r]));
   let added = 0;
   let changed = 0;
   for (const r of records) {

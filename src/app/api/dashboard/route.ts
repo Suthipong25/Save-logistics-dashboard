@@ -5,12 +5,13 @@ import { loadLiveData } from "@/lib/live-data";
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const { jobs, transport, dbError, dataWarning } = await loadLiveData();
+  const { jobs, transport, finance, dbError, dataWarning } = await loadLiveData();
 
   return NextResponse.json(
     {
       jobs,
       transport,
+      finance,
       dbError,
       dataWarning,
       quality: getQuality(),

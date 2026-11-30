@@ -3,7 +3,6 @@ import {
   getQuality,
   getQualityAlerts,
   getSnapshots,
-  getFinance,
   ADVANCE_ROWS,
 } from "@/lib/data-store";
 import { loadLiveData } from "@/lib/live-data";
@@ -28,7 +27,7 @@ export default async function HomePage({
     edit?: string;
   };
 }) {
-  const { jobs, transport, dbError, dataWarning } = await loadLiveData();
+  const { jobs, transport, finance, dbError, dataWarning } = await loadLiveData();
   const quality = getQuality();
   const qualityAlerts = getQualityAlerts();
   const snapshots = getSnapshots();
@@ -55,7 +54,7 @@ export default async function HomePage({
       initialAdvances={ADVANCE_ROWS}
       initialQualityAlerts={qualityAlerts}
       initialSnapshots={snapshots}
-      finance={getFinance()}
+      finance={finance}
       initialDbError={dbError}
       initialDataWarning={dataWarning}
       initialPage={initialPage}

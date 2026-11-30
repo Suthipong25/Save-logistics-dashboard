@@ -16,8 +16,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getJobs, getTransport } from "@/lib/data-store";
 import {
+  fetchFinanceFromPostgres,
   fetchJobsFromPostgres,
   fetchTransportFromPostgres,
+  upsertFinanceToPostgres,
   upsertJobsToPostgres,
   upsertTransportToPostgres,
   isDbConfigured,
@@ -107,16 +109,31 @@ async function persistUpload(
 
 const saveFailed = (error: string) => NextResponse.json({ ok: false, error }, { status: 500 });
 
-/** ข้อมูลการเงินเก็บเป็นไฟล์ในเครื่องเท่านั้น คืนข้อความผิดพลาดเมื่อบันทึกไม่ได้ */
-function persistFinance(records: FinanceRecord[]): string | null {
-  if (IS_VERCEL) return "บันทึกข้อมูลการเงินบน Vercel ไม่ได้ เพราะเก็บเป็นไฟล์ในเครื่องเท่านั้น";
-  try {
-    saveFinance(records);
-    return null;
-  } catch (err) {
-    console.error("[UPLOAD] Finance save failed:", err);
-    return "บันทึกข้อมูลการเงินลง data/finance.json ไม่สำเร็จ";
+/** บันทึกข้อมูลการเงินลง PostgreSQL (เมื่อตั้งค่าไว้) และซิงก์ไฟล์ในเครื่องเมื่อรันโลคอล */
+async function persistFinance(records: FinanceRecord[]): Promise<string | null> {
+  const useDb = isDbConfigured();
+  if (!useDb && IS_VERCEL) {
+    return "ยังไม่ได้ตั้งค่าฐานข้อมูล จึงไม่มีที่บันทึกข้อมูลการเงิน";
   }
+
+  if (useDb) {
+    const res = await upsertFinanceToPostgres(records);
+    if (!res.success) {
+      return res.error
+        ? `บันทึกข้อมูลการเงินลงฐานข้อมูลไม่สำเร็จ: ${res.error}`
+        : "บันทึกข้อมูลการเงินลงฐานข้อมูลไม่สำเร็จ";
+    }
+  }
+
+  if (!IS_VERCEL) {
+    try {
+      saveFinance(records);
+    } catch (err) {
+      console.error("[UPLOAD] Finance save failed:", err);
+      if (!useDb) return "บันทึกข้อมูลการเงินลง data/finance.json ไม่สำเร็จ";
+    }
+  }
+  return null;
 }
 
 export async function POST(req: NextRequest) {
@@ -194,12 +211,12 @@ export async function POST(req: NextRequest) {
         if (records.length === 0 || !records.every(isFinanceRecord)) {
           return NextResponse.json({ ok: false, error: "ข้อมูลการเงินไม่ถูกต้อง" }, { status: 400 });
         }
-        const saveError = persistFinance(records as FinanceRecord[]);
+        const saveError = await persistFinance(records as FinanceRecord[]);
         if (saveError) return saveFailed(saveError);
         return NextResponse.json({
           ok: true,
           saved: true,
-          message: `บันทึกข้อมูลการเงิน ${records.length} งานเรียบร้อยแล้ว`,
+          message: `บันทึกข้อมูลการเงิน ${records.length} งานลง${savedTo()}เรียบร้อยแล้ว`,
         });
       }
 
@@ -507,8 +524,12 @@ export async function POST(req: NextRequest) {
       }
 
       const financeRecords = Array.from(financeMap.values());
+      const storedFinance =
+        financeRecords.length > 0 && isDbConfigured()
+          ? await fetchFinanceFromPostgres()
+          : null;
       const finance = financeRecords.length
-        ? { records: financeRecords, summary: diffFinance(financeRecords) }
+        ? { records: financeRecords, summary: diffFinance(financeRecords, storedFinance ?? undefined) }
         : undefined;
 
       // If Auto-Apply is requested: save immediately without waiting for preview
@@ -537,7 +558,7 @@ export async function POST(req: NextRequest) {
         });
         if (saveError) return saveFailed(saveError);
         if (finance) {
-          const financeError = persistFinance(financeRecords);
+          const financeError = await persistFinance(financeRecords);
           if (financeError) return saveFailed(financeError);
         }
 

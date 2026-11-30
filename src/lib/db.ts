@@ -1,5 +1,5 @@
 import { Pool, PoolClient } from "pg";
-import { JobRecord, TransportRecord } from "@/types/dashboard";
+import { FinanceRecord, JobRecord, TransportRecord } from "@/types/dashboard";
 
 let pool: Pool | null = null;
 let localPool: Pool | null = null;
@@ -546,6 +546,138 @@ export async function upsertTransportToPostgres(
     return { success: true, total };
   } catch (err: any) {
     console.error("[DB] upsertTransportToPostgres error:", err);
+    return { success: false, total: 0, error: err?.message || String(err) };
+  }
+}
+
+const FINANCE_TABLE_SQL = `
+  CREATE TABLE IF NOT EXISTS public.finance_records (
+    job_no TEXT PRIMARY KEY,
+    customer TEXT NOT NULL DEFAULT '',
+    month TEXT,
+    revenue DOUBLE PRECISION NOT NULL DEFAULT 0,
+    cost DOUBLE PRECISION NOT NULL DEFAULT 0,
+    profit DOUBLE PRECISION NOT NULL DEFAULT 0,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+  );
+`;
+
+export async function fetchFinanceFromPostgres(): Promise<FinanceRecord[] | null> {
+  const p = getDbPool();
+  if (!p) return null;
+
+  try {
+    const res = await p.query(
+      `SELECT
+        job_no AS "jobNo",
+        customer,
+        month,
+        revenue,
+        cost,
+        profit
+      FROM public.finance_records
+      ORDER BY month DESC NULLS LAST, job_no ASC`
+    );
+    return res.rows.map((row: any) => ({
+      jobNo: String(row.jobNo),
+      customer: String(row.customer || ""),
+      month: row.month ? String(row.month) : null,
+      revenue: Number(row.revenue) || 0,
+      cost: Number(row.cost) || 0,
+      profit: Number(row.profit) || 0,
+    }));
+  } catch (err: any) {
+    if (err?.code === "42P01") {
+      return [];
+    }
+    console.warn("[DB] Failed to fetch finance from PostgreSQL:", err);
+    return null;
+  }
+}
+
+async function executeFinanceUpsertOnPool(
+  poolInstance: Pool,
+  records: FinanceRecord[],
+  chunkSize = 200
+): Promise<number> {
+  const deduped = new Map<string, FinanceRecord>();
+  for (const r of records) {
+    const jobNo = String(r.jobNo || "").trim();
+    if (jobNo) deduped.set(jobNo, { ...r, jobNo });
+  }
+  const uniqueRecords = Array.from(deduped.values());
+  if (uniqueRecords.length === 0) return 0;
+
+  const client: PoolClient = await poolInstance.connect();
+  let totalProcessed = 0;
+
+  try {
+    await client.query("BEGIN");
+    await client.query(FINANCE_TABLE_SQL);
+
+    for (let i = 0; i < uniqueRecords.length; i += chunkSize) {
+      const chunk = uniqueRecords.slice(i, i + chunkSize);
+      const valueRows: string[] = [];
+      const params: any[] = [];
+      let pIdx = 1;
+
+      for (const r of chunk) {
+        valueRows.push(`($${pIdx++}, $${pIdx++}, $${pIdx++}, $${pIdx++}, $${pIdx++}, $${pIdx++})`);
+        params.push(
+          r.jobNo,
+          r.customer || "",
+          r.month || null,
+          Number(r.revenue) || 0,
+          Number(r.cost) || 0,
+          Number(r.profit) || 0
+        );
+      }
+
+      await client.query(
+        `INSERT INTO public.finance_records (job_no, customer, month, revenue, cost, profit)
+         VALUES ${valueRows.join(",\n")}
+         ON CONFLICT (job_no) DO UPDATE SET
+           customer = EXCLUDED.customer,
+           month = EXCLUDED.month,
+           revenue = EXCLUDED.revenue,
+           cost = EXCLUDED.cost,
+           profit = EXCLUDED.profit,
+           updated_at = CURRENT_TIMESTAMP;`,
+        params
+      );
+      totalProcessed += chunk.length;
+    }
+
+    await client.query("COMMIT");
+    return totalProcessed;
+  } catch (err) {
+    await client.query("ROLLBACK");
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+export async function upsertFinanceToPostgres(
+  records: FinanceRecord[]
+): Promise<{ success: boolean; total: number; error?: string }> {
+  if (!records || records.length === 0) return { success: true, total: 0 };
+  const p = getDbPool();
+  if (!p) return { success: false, total: 0, error: "No DATABASE_URL configured" };
+
+  try {
+    const total = await executeFinanceUpsertOnPool(p, records);
+
+    const localP = getLocalDbPool();
+    if (localP) {
+      executeFinanceUpsertOnPool(localP, records).catch((err) => {
+        console.warn("[DB] Local LAN postgres finance sync warning:", err?.message);
+      });
+    }
+
+    return { success: true, total };
+  } catch (err: any) {
+    console.error("[DB] upsertFinanceToPostgres error:", err);
     return { success: false, total: 0, error: err?.message || String(err) };
   }
 }

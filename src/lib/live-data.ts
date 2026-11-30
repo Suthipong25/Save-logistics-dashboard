@@ -1,10 +1,16 @@
-import { JobRecord, TransportRecord } from "@/types/dashboard";
-import { getJobs, getTransport } from "@/lib/data-store";
-import { fetchJobsFromPostgres, fetchTransportFromPostgres, isDbConfigured } from "@/lib/db";
+import { FinanceRecord, JobRecord, TransportRecord } from "@/types/dashboard";
+import { getFinance, getJobs, getTransport } from "@/lib/data-store";
+import {
+  fetchFinanceFromPostgres,
+  fetchJobsFromPostgres,
+  fetchTransportFromPostgres,
+  isDbConfigured,
+} from "@/lib/db";
 
 export interface LiveData {
   jobs: JobRecord[];
   transport: TransportRecord[];
+  finance: FinanceRecord[];
   /** อ่านฐานข้อมูลไม่สำเร็จ ข้อมูลที่แสดงจึงมาจากไฟล์สำรองซึ่งอาจเก่า */
   dbError: boolean;
   /** ข้อความเตือนเมื่อข้อมูลที่แสดงไม่ได้มาจากฐานข้อมูล */
@@ -13,16 +19,20 @@ export interface LiveData {
 
 /** อ่านข้อมูลสำหรับแสดงผล ห้ามใช้ผลจากไฟล์สำรองเป็นฐานในการเขียนฐานข้อมูล */
 export async function loadLiveData(): Promise<LiveData> {
-  const pgJobs = await fetchJobsFromPostgres();
-  const pgTransport = await fetchTransportFromPostgres();
+  const [pgJobs, pgTransport, pgFinance] = await Promise.all([
+    fetchJobsFromPostgres(),
+    fetchTransportFromPostgres(),
+    fetchFinanceFromPostgres(),
+  ]);
 
   const jobs = pgJobs && pgJobs.length > 0 ? pgJobs : getJobs();
   const transport = pgTransport && pgTransport.length > 0 ? pgTransport : getTransport();
+  const finance = pgFinance && pgFinance.length > 0 ? pgFinance : getFinance();
 
   let dbError = false;
   let dataWarning: string | null = null;
   if (isDbConfigured()) {
-    dbError = pgJobs === null || pgTransport === null;
+    dbError = pgJobs === null || pgTransport === null || pgFinance === null;
     const fallback = [
       !pgJobs?.length && "ทะเบียนงาน",
       !pgTransport?.length && "ตารางเดินรถ",
@@ -34,5 +44,5 @@ export async function loadLiveData(): Promise<LiveData> {
     }
   }
 
-  return { jobs, transport, dbError, dataWarning };
+  return { jobs, transport, finance, dbError, dataWarning };
 }
