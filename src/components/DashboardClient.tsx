@@ -81,7 +81,7 @@ const PAGE_META: Record<PageKey, { title: string; sub: string }> = {
   },
   finance: {
     title: "Revenue / Cost / Net Profit",
-    sub: "สรุปรายรับ ต้นทุน และกำไรสุทธิรายชิปเมนท์ (ข้อมูลจำลองสำหรับทดสอบ UX/UI)",
+    sub: "สรุปรายรับ ต้นทุน และกำไรสุทธิรายชิปเมนท์",
   },
   upload: {
     title: "นำเข้าและประมวลผลไฟล์",

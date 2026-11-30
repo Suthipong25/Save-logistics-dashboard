@@ -21,69 +21,12 @@ interface FinanceRow {
   marginPct: number;
 }
 
-/** Deterministic hash from jobNo so SSR/client hydration never mismatches. */
-function hashJobNo(str: string): number {
-  let h = 2166136261;
-  for (let i = 0; i < str.length; i++) {
-    h ^= str.charCodeAt(i);
-    h = Math.imul(h, 16777619);
-  }
-  return Math.abs(h);
-}
-
-const SERVICE_BASE_REVENUE: Record<string, number> = {
-  "SEA Import": 42000,
-  "SEA Export": 48000,
-  "AIR Import": 36000,
-  "AIR Export": 39000,
-  Transport: 18500,
-  Freight: 29000,
-};
-
-const FALLBACK_JOBS: Pick<JobRecord, "jobNo" | "customer" | "service" | "month">[] = [
-  { jobNo: "SL-2601-001", customer: "บริษัท ตัวอย่าง โลจิสติคส์ จำกัด", service: "SEA Import", month: "ม.ค." },
-  { jobNo: "SL-2601-002", customer: "บริษัท สยาม เทรดดิ้ง จำกัด", service: "AIR Import", month: "ม.ค." },
-  { jobNo: "SL-2602-003", customer: "บริษัท ไทย เอ็กซ์พอร์ต จำกัด", service: "SEA Export", month: "ก.พ." },
-  { jobNo: "SL-2602-004", customer: "บริษัท เอเชีย คาร์โก้ จำกัด", service: "Transport", month: "ก.พ." },
-  { jobNo: "SL-2603-005", customer: "บริษัท แปซิฟิค ซัพพลาย จำกัด", service: "AIR Export", month: "มี.ค." },
-  { jobNo: "SL-2603-006", customer: "บริษัท โกลบอล ชิปปิ้ง จำกัด", service: "Freight", month: "มี.ค." },
-];
-
 export default function FinanceView({ jobs, onSelectJobNo }: FinanceViewProps) {
   const [query, setQuery] = useState("");
   const [serviceFilter, setServiceFilter] = useState("all");
   const [profitFilter, setProfitFilter] = useState<"all" | "profit" | "loss">("all");
 
-  const rows: FinanceRow[] = useMemo(() => {
-    const source = (jobs.length > 0 ? jobs.slice(0, 30) : FALLBACK_JOBS) as Pick<
-      JobRecord,
-      "jobNo" | "customer" | "service" | "month"
-    >[];
-
-    return source.map((j) => {
-      const seed = hashJobNo(j.jobNo);
-      const base = SERVICE_BASE_REVENUE[j.service] ?? 32000;
-      const revenue = Math.round((base + (seed % 28) * 1250) / 100) * 100;
-      const isLossCase = seed % 7 === 0;
-      const costRatio = isLossCase
-        ? 0.98 + (seed % 11) * 0.01
-        : 0.58 + (seed % 28) * 0.01;
-      const cost = Math.round((revenue * costRatio) / 100) * 100;
-      const netProfit = revenue - cost;
-      const marginPct = revenue > 0 ? (netProfit / revenue) * 100 : 0;
-
-      return {
-        jobNo: j.jobNo,
-        customer: j.customer || "ไม่ระบุลูกค้า",
-        service: j.service || "SEA Import",
-        month: j.month || "-",
-        revenue,
-        cost,
-        netProfit,
-        marginPct,
-      };
-    });
-  }, [jobs]);
+  const rows: FinanceRow[] = useMemo(() => [], []);
 
   const serviceFiltered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -133,14 +76,6 @@ export default function FinanceView({ jobs, onSelectJobNo }: FinanceViewProps) {
 
   return (
     <div className="space-y-5">
-      {/* แถบแจ้งเตือนข้อมูลจำลองแบบกระชับ */}
-      <div className="rounded-lg border border-[#fed7aa] bg-[#fff7ed] px-4 py-2 flex items-center justify-between gap-3 text-xs text-[#9a4800]">
-        <span>
-          <strong>ข้อมูลจำลอง (สำหรับทดสอบหน้าจอ)</strong> — ตัวเลขคำนวณจำลองจากเลขงานจริงในระบบ
-        </span>
-        <span className="font-mono font-semibold shrink-0">{rows.length} งาน</span>
-      </div>
-
       {/* 1. สรุปตัวเลขหลัก 3 ช่องใหญ่ อ่านจบใน 3 วินาที */}
       <section className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div className="bg-white rounded-xl border border-[#e7e5e4] p-5">
@@ -373,7 +308,9 @@ export default function FinanceView({ jobs, onSelectJobNo }: FinanceViewProps) {
               {filtered.length === 0 && (
                 <tr>
                   <td colSpan={6} className="py-10 text-center text-sm text-[#57534e]">
-                    ไม่พบรายการที่ตรงกับเงื่อนไข
+                    {rows.length === 0
+                      ? "ยังไม่มีข้อมูลรายรับ-ต้นทุนในระบบ"
+                      : "ไม่พบรายการที่ตรงกับเงื่อนไข"}
                   </td>
                 </tr>
               )}
