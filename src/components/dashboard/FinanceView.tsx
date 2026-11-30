@@ -1,12 +1,14 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import { JobRecord } from "@/types/dashboard";
-import { fmtNum, SERVICES } from "@/lib/dashboard-helpers";
+import { FinanceRecord, JobRecord } from "@/types/dashboard";
+import { fmtNum, fmtMonth, SERVICES } from "@/lib/dashboard-helpers";
+import MonthlyMoneyChart from "./MonthlyMoneyChart";
 import { Search, TrendingUp, TrendingDown } from "lucide-react";
 
 interface FinanceViewProps {
   jobs: JobRecord[];
+  finance: FinanceRecord[];
   onSelectJobNo: (jobNo: string) => void;
 }
 
@@ -21,12 +23,53 @@ interface FinanceRow {
   marginPct: number;
 }
 
-export default function FinanceView({ jobs, onSelectJobNo }: FinanceViewProps) {
+const PAGE_SIZE = 50;
+const hasAmount = (r: { revenue: number; cost: number }) => r.revenue !== 0 || r.cost !== 0;
+
+/** ใช้เมื่อเลขงานไม่พบในทะเบียนงาน (TE/TI ระบุประเภทจากเลขงานไม่ได้) */
+function serviceFromJobNo(jobNo: string): string {
+  const code = jobNo.match(/^(?:CB|SH)?(SE|SI|AE|AI)\d/i)?.[1].toUpperCase();
+  const map: Record<string, string> = { SE: "SEA Export", SI: "SEA Import", AE: "AIR Export", AI: "AIR Import" };
+  return code ? map[code] : "ไม่ระบุประเภท";
+}
+
+export default function FinanceView({ jobs, finance, onSelectJobNo }: FinanceViewProps) {
   const [query, setQuery] = useState("");
   const [serviceFilter, setServiceFilter] = useState("all");
   const [profitFilter, setProfitFilter] = useState<"all" | "profit" | "loss">("all");
 
-  const rows: FinanceRow[] = useMemo(() => [], []);
+  const [year, setYear] = useState<number | null>(null);
+  const [month, setMonth] = useState<number | null>(null);
+  const [page, setPage] = useState(0);
+
+  const years = useMemo(
+    () =>
+      Array.from(new Set(finance.filter((r) => r.month).map((r) => Number(r.month!.slice(0, 4))))).sort(
+        (a, b) => b - a
+      ),
+    [finance]
+  );
+  const activeYear = year ?? years[0] ?? new Date().getFullYear();
+
+  const jobNos = useMemo(() => new Set(jobs.map((j) => j.jobNo)), [jobs]);
+
+  const rows: FinanceRow[] = useMemo(() => {
+    const serviceByJob = new Map(jobs.map((j) => [j.jobNo, j.service as string]));
+    const prefix = month === null ? `${activeYear}-` : `${activeYear}-${String(month + 1).padStart(2, "0")}`;
+    return finance
+      .filter((r) => r.month?.startsWith(prefix))
+      .map((r) => ({
+        jobNo: r.jobNo,
+        customer: r.customer,
+        service: serviceByJob.get(r.jobNo) || serviceFromJobNo(r.jobNo),
+        month: r.month!,
+        revenue: r.revenue,
+        cost: r.cost,
+        netProfit: r.profit,
+        marginPct: r.revenue ? (r.profit / r.revenue) * 100 : 0,
+      }))
+      .sort((a, b) => b.month.localeCompare(a.month) || b.jobNo.localeCompare(a.jobNo));
+  }, [finance, jobs, activeYear, month]);
 
   const serviceFiltered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -44,14 +87,14 @@ export default function FinanceView({ jobs, onSelectJobNo }: FinanceViewProps) {
   }, [rows, query, serviceFilter]);
 
   const filtered = useMemo(() => {
-    if (profitFilter === "profit") return serviceFiltered.filter((r) => r.netProfit >= 0);
+    if (profitFilter === "profit") return serviceFiltered.filter((r) => hasAmount(r) && r.netProfit >= 0);
     if (profitFilter === "loss") return serviceFiltered.filter((r) => r.netProfit < 0);
     return serviceFiltered;
   }, [serviceFiltered, profitFilter]);
 
   const counts = useMemo(() => {
-    const profit = serviceFiltered.filter((r) => r.netProfit >= 0).length;
-    const loss = serviceFiltered.length - profit;
+    const profit = serviceFiltered.filter((r) => hasAmount(r) && r.netProfit >= 0).length;
+    const loss = serviceFiltered.filter((r) => r.netProfit < 0).length;
     return { all: serviceFiltered.length, profit, loss };
   }, [serviceFiltered]);
 
@@ -74,8 +117,50 @@ export default function FinanceView({ jobs, onSelectJobNo }: FinanceViewProps) {
     }).filter((s) => s.count > 0);
   }, [rows]);
 
+  const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const safePage = Math.min(page, pageCount - 1);
+  const pageRows = filtered.slice(safePage * PAGE_SIZE, (safePage + 1) * PAGE_SIZE);
+
+  const selectMonth = (m: number | null) => {
+    setMonth(m);
+    setPage(0);
+  };
+
   return (
     <div className="space-y-5">
+      {years.length > 0 && (
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="inline-flex rounded-lg border border-[#d6d3d1] overflow-hidden text-xs font-semibold bg-white">
+            {years.map((y) => (
+              <button
+                key={y}
+                type="button"
+                onClick={() => {
+                  setYear(y);
+                  selectMonth(null);
+                }}
+                className={`px-3.5 h-9 border-l first:border-l-0 border-[#e7e5e4] cursor-pointer num ${
+                  activeYear === y ? "bg-[#1c1917] text-white" : "text-[#44403c] hover:bg-[#f8f7f5]"
+                }`}
+              >
+                {y}
+              </button>
+            ))}
+          </div>
+          <span className="text-xs font-semibold text-[#44403c]">
+            {month === null ? `ทั้งปี ${activeYear}` : fmtMonth(`${activeYear}-${String(month + 1).padStart(2, "0")}`)}
+          </span>
+          {month !== null && (
+            <button
+              type="button"
+              onClick={() => selectMonth(null)}
+              className="text-xs font-semibold text-[#9a3412] hover:underline cursor-pointer"
+            >
+              ดูทั้งปี
+            </button>
+          )}
+        </div>
+      )}
       {/* 1. สรุปตัวเลขหลัก 3 ช่องใหญ่ อ่านจบใน 3 วินาที */}
       <section className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div className="bg-white rounded-xl border border-[#e7e5e4] p-5">
@@ -143,6 +228,8 @@ export default function FinanceView({ jobs, onSelectJobNo }: FinanceViewProps) {
         </div>
       </section>
 
+      <MonthlyMoneyChart finance={finance} year={activeYear} month={month} onSelectMonth={selectMonth} />
+
       {/* 2. ปุ่มเลือกดูตามประเภทบริการ (คลิกเพื่อกรองตารางได้ทันที) */}
       {byService.length > 0 && (
         <section aria-label="สรุปกำไรตามประเภทบริการ">
@@ -151,7 +238,10 @@ export default function FinanceView({ jobs, onSelectJobNo }: FinanceViewProps) {
             {serviceFilter !== "all" && (
               <button
                 type="button"
-                onClick={() => setServiceFilter("all")}
+                onClick={() => {
+                  setServiceFilter("all");
+                  setPage(0);
+                }}
                 className="text-xs font-semibold text-[#9a3412] hover:underline cursor-pointer"
               >
                 แสดงทุกบริการ
@@ -165,7 +255,10 @@ export default function FinanceView({ jobs, onSelectJobNo }: FinanceViewProps) {
                 <button
                   key={s.key}
                   type="button"
-                  onClick={() => setServiceFilter(active ? "all" : s.key)}
+                  onClick={() => {
+                    setServiceFilter(active ? "all" : s.key);
+                    setPage(0);
+                  }}
                   className={`text-left rounded-xl border p-3.5 cursor-pointer transition-[background-color,border-color,box-shadow] duration-150 ${
                     active
                       ? "bg-[#fff7ed] border-[#ea580c] shadow-xs"
@@ -202,7 +295,10 @@ export default function FinanceView({ jobs, onSelectJobNo }: FinanceViewProps) {
               type="search"
               aria-label="ค้นหาเลขงานหรือชื่อลูกค้า"
               value={query}
-              onChange={(e) => setQuery(e.target.value)}
+              onChange={(e) => {
+                setQuery(e.target.value);
+                setPage(0);
+              }}
               placeholder="ค้นหาเลขงาน หรือชื่อลูกค้า..."
               className="w-full h-9 pl-9 pr-3 rounded-lg border border-[#d6d3d1] text-sm text-[#1c1917] outline-none focus:border-[#ea580c]"
             />
@@ -217,7 +313,10 @@ export default function FinanceView({ jobs, onSelectJobNo }: FinanceViewProps) {
               <button
                 key={tab.k}
                 type="button"
-                onClick={() => setProfitFilter(tab.k as "all" | "profit" | "loss")}
+                onClick={() => {
+                  setProfitFilter(tab.k as "all" | "profit" | "loss");
+                  setPage(0);
+                }}
                 className={`px-3.5 h-9 border-l first:border-l-0 border-[#e7e5e4] cursor-pointer transition-[background-color,color] duration-150 ${
                   profitFilter === tab.k
                     ? "bg-[#1c1917] text-white"
@@ -243,9 +342,9 @@ export default function FinanceView({ jobs, onSelectJobNo }: FinanceViewProps) {
               </tr>
             </thead>
             <tbody className="divide-y divide-[#e7e5e4] text-sm">
-              {filtered.map((r) => {
+              {pageRows.map((r) => {
                 const isLoss = r.netProfit < 0;
-                const canInspect = jobs.some((j) => j.jobNo === r.jobNo);
+                const canInspect = jobNos.has(r.jobNo);
                 return (
                   <tr
                     key={r.jobNo}
@@ -271,7 +370,7 @@ export default function FinanceView({ jobs, onSelectJobNo }: FinanceViewProps) {
                     <td className="py-3.5 px-4 max-w-[280px]">
                       <div className="font-medium text-[#1c1917] truncate">{r.customer}</div>
                       <div className="text-xs text-[#57534e] mt-0.5">
-                        {r.service} · {r.month}
+                        {r.service} · {fmtMonth(r.month)}
                       </div>
                     </td>
                     <td className="py-3.5 px-4 text-right num font-medium text-[#1c1917] whitespace-nowrap">
@@ -297,7 +396,11 @@ export default function FinanceView({ jobs, onSelectJobNo }: FinanceViewProps) {
                             : "bg-[#fff7ed] text-[#9a3412] border border-[#fed7aa]"
                         }`}
                       >
-                        {isLoss
+                        {!hasAmount(r)
+                          ? "ยังไม่มียอด"
+                          : !r.revenue
+                          ? "ยังไม่มีรายรับ"
+                          : isLoss
                           ? `ขาดทุน ${r.marginPct.toFixed(0)}%`
                           : `กำไร ${r.marginPct.toFixed(0)}%`}
                       </span>
@@ -317,6 +420,36 @@ export default function FinanceView({ jobs, onSelectJobNo }: FinanceViewProps) {
             </tbody>
           </table>
         </div>
+
+        {filtered.length > PAGE_SIZE && (
+          <div className="p-3 border-t border-[#e7e5e4] flex items-center justify-between gap-3 text-xs text-[#44403c]">
+            <span className="num">
+              {fmtNum(safePage * PAGE_SIZE + 1)}–{fmtNum(safePage * PAGE_SIZE + pageRows.length)} จาก{" "}
+              {fmtNum(filtered.length)} งาน
+            </span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                disabled={safePage === 0}
+                onClick={() => setPage(safePage - 1)}
+                className="h-8 px-3 rounded-lg border border-[#d6d3d1] font-semibold cursor-pointer disabled:opacity-40 disabled:cursor-default"
+              >
+                ก่อนหน้า
+              </button>
+              <span className="num">
+                หน้า {safePage + 1} / {pageCount}
+              </span>
+              <button
+                type="button"
+                disabled={safePage >= pageCount - 1}
+                onClick={() => setPage(safePage + 1)}
+                className="h-8 px-3 rounded-lg border border-[#d6d3d1] font-semibold cursor-pointer disabled:opacity-40 disabled:cursor-default"
+              >
+                ถัดไป
+              </button>
+            </div>
+          </div>
+        )}
       </section>
     </div>
   );

@@ -32,6 +32,7 @@ import {
   parseUpdateStatus,
   formatUpdateStatus,
 } from "@/lib/dashboard-helpers";
+import { buildJobEditPatch, dateInputValue } from "@/lib/job-edit-patch";
 import { X, Edit3, Check, FileSpreadsheet, Plane, Ship } from "lucide-react";
 
 /* ============================================================================
@@ -104,31 +105,30 @@ export default function JobDrawer({
 
     const fd = new FormData(e.currentTarget);
 
-    // สร้าง Patch Payload สำหรับส่งไป API (ไม่อนุญาตให้เปลี่ยน status/statusDetail ผ่านเว็บ สถานะจะเปลี่ยนเฉพาะเมื่ออัปโหลดไฟล์เอกสารเท่านั้น)
-    const blVal = String(fd.get("bl") || "").trim();
-    const hblVal = String(fd.get("hbl") || "").trim();
-    const invVal = String(fd.get("invoiceNo") || "").trim();
-    const cntrVal = String(fd.get("containerType") || "").trim();
-    const effectiveBl = blVal || hblVal;
-
+    // ส่งเฉพาะช่องที่แก้จริง (ไม่อนุญาตให้เปลี่ยน status/statusDetail ผ่านเว็บ สถานะจะเปลี่ยนเฉพาะเมื่ออัปโหลดไฟล์เอกสารเท่านั้น)
+    const field = (name: string) => String(fd.get(name) || "");
+    const changes = buildJobEditPatch(
+      selectedJob,
+      {
+        mbl: field("bl"),
+        hbl: field("hbl"),
+        invoiceNo: field("invoiceNo"),
+        containerType: field("containerType"),
+        etd: field("etd"),
+        eta: field("eta"),
+        clearDate: field("clearDate"),
+        updateStatusText: field("updateStatus"),
+        remark: field("remark"),
+      },
+      statusColorDraft
+    );
+    if (Object.keys(changes).length === 0) {
+      setEditing(false);
+      showToast("ไม่มีข้อมูลที่เปลี่ยนแปลง");
+      return;
+    }
     const patch: Partial<JobRecord> & { expectedVersion?: number } = {
-      bl: effectiveBl,
-      mbl: blVal,
-      hbl: hblVal,
-      invoiceNo: invVal,
-      containerType: cntrVal,
-      etd: String(fd.get("etd") || "") || null,
-      eta: String(fd.get("eta") || "") || null,
-      draftDate: String(fd.get("draftDate") || "") || null,
-      customsDate: String(fd.get("customsDate") || "") || null,
-      doDate: String(fd.get("doDate") || "") || null,
-      clearDate: String(fd.get("clearDate") || "") || null,
-      updateStatus: formatUpdateStatus(String(fd.get("updateStatus") || "").trim(), statusColorDraft),
-      remark: String(fd.get("remark") || "").trim(),
-      draftCustoms: Boolean(fd.get("draftDate")),
-      customsFiled: Boolean(fd.get("customsDate")),
-      doReleased: Boolean(fd.get("doDate")),
-      cleared: Boolean(fd.get("clearDate")),
+      ...changes,
       expectedVersion: selectedJob.version || 1,
     };
 
@@ -153,7 +153,11 @@ export default function JobDrawer({
       returnedJob.nextAction = computeNextAction(returnedJob);
       onJobUpdated(returnedJob);
       setEditing(false);
-      showToast(`บันทึก ${selectedJob.jobNo} สำเร็จเรียบร้อย`);
+      showToast(
+        resData.syncedViaN8n
+          ? `บันทึก ${selectedJob.jobNo} และส่งต่อไป Excel แล้ว`
+          : `บันทึก ${selectedJob.jobNo} ในระบบเว็บแล้ว (ยังไม่ได้เขียนกลับ Excel)`
+      );
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : String(err);
       showToast(`บันทึกไม่สำเร็จ: ${msg}`);
@@ -169,7 +173,9 @@ export default function JobDrawer({
   async function handleSaveStatusText(overrideColor?: UpdateStatusColorKey) {
     if (!selectedJob) return;
     const chosenColor = overrideColor ?? statusColorDraft;
-    const currentText = statusTextDraft || parseUpdateStatus(selectedJob.updateStatus).text;
+    const currentText = inlineEditingStatus
+      ? statusTextDraft
+      : parseUpdateStatus(selectedJob.updateStatus).text;
     const formattedStatus = formatUpdateStatus(currentText, chosenColor);
     setSavingStatusText(true);
     try {
@@ -715,9 +721,8 @@ export default function JobDrawer({
               <div className="p-3.5 rounded-[6px] bg-[#fff7ed] border border-[#ea580c]/30 text-[13px] text-[#b45309] flex items-center gap-2.5">
                 <FileSpreadsheet className="w-5 h-5 text-[#ea580c] shrink-0" />
                 <span>
-                  เมื่อกดบันทึก ระบบจะเขียนลง{" "}
-                  <b>Excel บน OneDrive (แถว {selectedJob.sourceRow})</b>{" "}
-                  ก่อน แล้วจึงอัปเดตฐานข้อมูลเว็บ
+                  บันทึกเฉพาะช่องที่แก้ลงระบบเว็บ ส่วน Excel (แถว {selectedJob.sourceRow})
+                  จะถูกเขียนเฉพาะเมื่อเชื่อมต่อ n8n ไว้ โปรดดูข้อความหลังบันทึก
                 </span>
               </div>
 
@@ -801,7 +806,7 @@ export default function JobDrawer({
                     id="field-etd"
                     type="date"
                     name="etd"
-                    defaultValue={selectedJob.etd || ""}
+                    defaultValue={dateInputValue(selectedJob.etd)}
                     className="w-full h-10 px-3 rounded-[6px] border border-[#d6d3d1] num text-[13.5px]"
                   />
                 </div>
@@ -813,7 +818,7 @@ export default function JobDrawer({
                     id="field-eta"
                     type="date"
                     name="eta"
-                    defaultValue={selectedJob.eta || ""}
+                    defaultValue={dateInputValue(selectedJob.eta)}
                     className="w-full h-10 px-3 rounded-[6px] border border-[#d6d3d1] num text-[13.5px]"
                   />
                 </div>
@@ -825,8 +830,10 @@ export default function JobDrawer({
                     id="field-jobDate"
                     type="date"
                     name="jobDate"
-                    defaultValue={selectedJob.jobDate || ""}
-                    className="w-full h-10 px-3 rounded-[6px] border border-[#d6d3d1] num text-[13.5px]"
+                    defaultValue={dateInputValue(selectedJob.jobDate)}
+                    disabled
+                    title="แก้ผ่านเว็บไม่ได้ เปลี่ยนเมื่ออัปโหลดไฟล์"
+                    className="w-full h-10 px-3 rounded-[6px] border border-[#d6d3d1] bg-slate-50 text-[#57534e] num text-[13.5px]"
                   />
                 </div>
                 <div>
@@ -837,7 +844,7 @@ export default function JobDrawer({
                     id="field-clearDate"
                     type="date"
                     name="clearDate"
-                    defaultValue={selectedJob.clearDate || ""}
+                    defaultValue={dateInputValue(selectedJob.clearDate)}
                     className="w-full h-10 px-3 rounded-[6px] border border-[#d6d3d1] num text-[13.5px]"
                   />
                 </div>
@@ -937,8 +944,8 @@ export default function JobDrawer({
                 className="h-10 px-5 rounded-[6px] bg-[#ea580c] hover:bg-[#c2410c] text-white font-semibold text-[13.5px] disabled:opacity-50 shadow-xs"
               >
                 {saving
-                  ? "กำลังเขียนลง Excel…"
-                  : "บันทึก → Excel + Web"}
+                  ? "กำลังบันทึก…"
+                  : "บันทึก"}
               </button>
             </>
           )}

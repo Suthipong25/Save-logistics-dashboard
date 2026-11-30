@@ -10,7 +10,7 @@ import {
   getSnapshots,
   ADVANCE_ROWS,
 } from "@/lib/data-store";
-import { fetchJobsFromPostgres, fetchTransportFromPostgres } from "@/lib/db";
+import { loadLiveData } from "@/lib/live-data";
 import { resolveScript } from "@/lib/upload-sync-helpers";
 
 const execFileAsync = promisify(execFile);
@@ -35,17 +35,14 @@ export async function POST() {
     }
 
     // 2. Fetch directly from Postgres (works seamlessly on Vercel Node.js runtime)
-    const pgJobs = await fetchJobsFromPostgres();
-    const pgTransport = await fetchTransportFromPostgres();
-
-    const jobs = pgJobs && pgJobs.length > 0 ? pgJobs : getJobs();
-    const transport =
-      pgTransport && pgTransport.length > 0 ? pgTransport : getTransport();
+    const { jobs, transport, dbError, dataWarning } = await loadLiveData();
 
     return NextResponse.json(
       {
         ok: true,
-        source: "Local Master Database",
+        source: dataWarning ? "fallback" : "live",
+        dbError,
+        dataWarning,
         totalJobs: jobs.length,
         totalTransport: transport.length,
         jobs,
@@ -78,6 +75,7 @@ export async function POST() {
         timestamp: new Date().toISOString(),
       },
       {
+        status: 500,
         headers: {
           "Cache-Control":
             "no-store, no-cache, must-revalidate, proxy-revalidate, max-age=0",

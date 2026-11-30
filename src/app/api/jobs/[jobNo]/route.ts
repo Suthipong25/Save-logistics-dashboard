@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import crypto from "crypto";
 import { verifyWriteRequest } from "@/lib/auth";
 import { getJobs, updateJobInMemory } from "@/lib/data-store";
-import { updateJobInPostgres, fetchJobByNoFromPostgres } from "@/lib/db";
+import { updateJobInPostgres, fetchJobByNoFromPostgres, isDbConfigured } from "@/lib/db";
 
 const SHEET_COLUMN_MAP: Record<
   string,
@@ -100,8 +100,8 @@ export async function GET(
 ) {
   const jobNo = decodeURIComponent(params.jobNo);
   const currentJob =
-    getJobs().find((j) => j.jobNo === jobNo) ||
-    (await fetchJobByNoFromPostgres(jobNo));
+    (await fetchJobByNoFromPostgres(jobNo)) ||
+    getJobs().find((j) => j.jobNo === jobNo);
   if (!currentJob) {
     return NextResponse.json({ error: "ไม่พบหมายเลขงานนี้" }, { status: 404 });
   }
@@ -121,10 +121,10 @@ export async function PATCH(
   const jobNo = decodeURIComponent(params.jobNo);
   const body = await req.json();
 
-  // 1. ตรวจสอบว่ามีหมายเลขงานอยู่ในระบบหรือไม่ (ค้นหา O(1) ด้วย job_no จากหน่วยความจำหรือ Supabase)
+  // 1. ตรวจสอบว่ามีหมายเลขงานอยู่ในระบบหรือไม่ (ฐานข้อมูลก่อน ไฟล์ jobs.json อาจเก่า)
   const currentJob =
-    getJobs().find((j) => j.jobNo === jobNo) ||
-    (await fetchJobByNoFromPostgres(jobNo));
+    (await fetchJobByNoFromPostgres(jobNo)) ||
+    getJobs().find((j) => j.jobNo === jobNo);
   if (!currentJob) {
     return NextResponse.json({ error: "ไม่พบหมายเลขงานนี้" }, { status: 404 });
   }
@@ -166,7 +166,19 @@ export async function PATCH(
   const nextVersion =
     Math.max(currentVersion, Number(body.expectedVersion) || 1) + 1;
 
-  // 4. สร้างรายการแก้ไขและส่ง Webhook ไปหา n8n (POST /webhook/job-edit-v031)
+  // 4. บันทึกลงฐานข้อมูลก่อน ถ้าไม่สำเร็จต้องหยุด ไม่ส่งต่อไป Excel หรือไฟล์ในเครื่อง
+  const dbConfigured = isDbConfigured();
+  const dbSynced = dbConfigured
+    ? await updateJobInPostgres(jobNo, { ...sanitizedPatch, version: nextVersion })
+    : false;
+  if (dbConfigured && !dbSynced) {
+    return NextResponse.json(
+      { ok: false, error: "บันทึกลงฐานข้อมูลไม่สำเร็จ ข้อมูลยังไม่ถูกแก้ไข กรุณาลองใหม่" },
+      { status: 500 }
+    );
+  }
+
+  // 5. สร้างรายการแก้ไขและส่ง Webhook ไปหา n8n (POST /webhook/job-edit-v031)
   const editId = crypto.randomUUID();
   const sourceSheet = currentJob.sourceSheet || currentJob.service || "SEA Import";
   const sourceRow = currentJob.sourceRow || 2;
@@ -219,19 +231,21 @@ export async function PATCH(
     }
   }
 
-  // 5. อัปเดตข้อมูลในระบบเว็บและเพิ่มเลข version + 1
+  // 6. อัปเดตข้อมูลในระบบเว็บและเพิ่มเลข version + 1
   const updated = updateJobInMemory(jobNo, {
     ...sanitizedPatch,
     version: nextVersion,
   });
 
-  // 6. Direct sync to Supabase PostgreSQL (functions in Node.js serverless & local)
-  const dbSynced = await updateJobInPostgres(jobNo, {
-    ...sanitizedPatch,
-    version: nextVersion,
-  });
+  // ไม่มีฐานข้อมูล: ต้องมีงานในไฟล์ในเครื่องจึงถือว่าบันทึกได้
+  if (!dbConfigured && !updated) {
+    return NextResponse.json(
+      { ok: false, error: "ไม่ได้บันทึก: ไม่พบงานนี้ในที่เก็บข้อมูล" },
+      { status: 500 }
+    );
+  }
 
-  const finalJob = updated || {
+  const finalJob = {
     ...currentJob,
     ...sanitizedPatch,
     version: nextVersion,
@@ -240,7 +254,7 @@ export async function PATCH(
   return NextResponse.json({
     ok: true,
     editId,
-    syncedToExcel: true,
+    syncedToExcel: syncedViaN8n,
     syncedViaN8n,
     syncedToDb: dbSynced,
     job: finalJob,

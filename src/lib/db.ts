@@ -4,6 +4,11 @@ import { JobRecord, TransportRecord } from "@/types/dashboard";
 let pool: Pool | null = null;
 let localPool: Pool | null = null;
 
+/** true เมื่อตั้งค่าให้ PostgreSQL เป็นแหล่งข้อมูลหลัก */
+export function isDbConfigured(): boolean {
+  return Boolean(process.env.DATABASE_URL || process.env.DATABASE_URL_WEB);
+}
+
 export function getDbPool(): Pool | null {
   const connStr = process.env.DATABASE_URL || process.env.DATABASE_URL_WEB;
   if (!connStr) return null;
@@ -200,6 +205,11 @@ export async function updateJobInPostgres(
     doDate: "do_date",
     clearDate: "clear_date",
     advanceDate: "advance_date",
+    draftCustoms: "draft_customs",
+    advanceDoc: "advance_doc",
+    doReleased: "do_released",
+    customsFiled: "customs_filed",
+    cleared: "cleared",
     customer: "customer",
     bl: "bl",
     mbl: "mbl",
@@ -226,13 +236,24 @@ export async function updateJobInPostgres(
   values.push(jobNo);
 
   const applyUpdate = async (poolInstance: Pool) => {
-    const client = await poolInstance.connect();
+    let client: PoolClient;
+    try {
+      client = await poolInstance.connect();
+    } catch (err) {
+      console.error("[DB] update connect error:", err);
+      return false;
+    }
     try {
       await client.query("BEGIN");
-      await client.query(
+      const result = await client.query(
         `UPDATE public.jobs SET ${setClauses.join(", ")} WHERE job_no = $${paramIdx}`,
         values
       );
+      // ไม่มีแถวถูกแก้ = ไม่ได้บันทึกจริง ห้ามรายงานว่าสำเร็จ
+      if (!result.rowCount) {
+        await client.query("ROLLBACK");
+        return false;
+      }
 
       for (const [key, val] of Object.entries(patch)) {
         if (key in fieldMap && key !== "version") {
@@ -277,6 +298,20 @@ const JOB_COLS = [
   "gross_weight", "cbm", "commodity", "cs_name", "data_source"
 ];
 
+const CUSTOMS_CODES = ["0109", "0209", "0309", "0409"];
+
+/**
+ * คอลัมน์ update_status ใช้เก็บได้ทั้งข้อความที่ผู้ใช้พิมพ์และรหัสใบขน
+ * ข้อความของผู้ใช้ต้องคงไว้เสมอ ส่วนรหัสใบขนให้ขยับไปข้างหน้าตาม customsStatus ที่ใหม่กว่า
+ */
+export function resolveUpdateStatus(j: Pick<JobRecord, "updateStatus" | "customsStatus">): string {
+  const current = j.updateStatus || "";
+  const next = j.customsStatus || "";
+  if (!current) return next;
+  const from = CUSTOMS_CODES.indexOf(current);
+  return from >= 0 && CUSTOMS_CODES.indexOf(next) > from ? next : current;
+}
+
 async function executeJobsUpsertOnPool(poolInstance: Pool, jobs: JobRecord[], chunkSize = 100): Promise<number> {
   // Deduplicate by primary key `id` to prevent PostgreSQL "ON CONFLICT DO UPDATE command cannot affect row a second time"
   const dedupedMap = new Map<string, JobRecord>();
@@ -315,7 +350,7 @@ async function executeJobsUpsertOnPool(poolInstance: Pool, jobs: JobRecord[], ch
           j.mbl || "",
           j.hbl || "",
           j.joinNo || "",
-          j.updateStatus || j.customsStatus || "",
+          resolveUpdateStatus(j),
           sanitizeDate(j.etd),
           sanitizeDate(j.eta),
           sanitizeDate(j.jobDate),

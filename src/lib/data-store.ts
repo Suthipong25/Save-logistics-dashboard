@@ -2,6 +2,7 @@ import fs from "fs";
 import path from "path";
 import { execFile } from "child_process";
 import {
+  FinanceRecord,
   JobRecord,
   QualityReport,
   TransportRecord,
@@ -128,6 +129,8 @@ function syncJobToSQLiteAsync(jobNo: string, patch: Partial<JobRecord>): void {
 }
 
 function syncJobToPostgresAsync(jobNo: string, patch: Partial<JobRecord>): void {
+  // เมื่อมี DATABASE_URL แอปเขียนฐานข้อมูลเองแล้ว (updateJobInPostgres) การรันซ้ำทำให้ job_history ซ้ำ
+  if (process.env.DATABASE_URL || process.env.DATABASE_URL_WEB) return;
   try {
     const scriptPath = path.resolve(process.cwd(), "scripts/update_job_postgres.py");
     if (!fs.existsSync(scriptPath)) return;
@@ -210,6 +213,15 @@ export function getQualityAlerts(): QualityAlertsReport {
       unlinkedTransport: [],
       hiddenSheets: [],
     };
+  }
+}
+
+export function getFinance(): FinanceRecord[] {
+  try {
+    const p = path.join(process.cwd(), "data", "finance.json");
+    return fs.existsSync(p) ? JSON.parse(fs.readFileSync(p, "utf-8")) : [];
+  } catch {
+    return [];
   }
 }
 

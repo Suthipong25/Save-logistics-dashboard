@@ -1,13 +1,12 @@
 import DashboardClient from "@/components/DashboardClient";
 import {
-  getJobs,
-  getTransport,
   getQuality,
   getQualityAlerts,
   getSnapshots,
+  getFinance,
   ADVANCE_ROWS,
 } from "@/lib/data-store";
-import { fetchJobsFromPostgres, fetchTransportFromPostgres } from "@/lib/db";
+import { loadLiveData } from "@/lib/live-data";
 
 export const dynamic = "force-dynamic";
 
@@ -15,6 +14,7 @@ type PageKey =
   | "overview"
   | "jobs"
   | "transport"
+  | "companies"
   | "finance"
   | "upload"
   | "safety";
@@ -28,11 +28,7 @@ export default async function HomePage({
     edit?: string;
   };
 }) {
-  const pgJobs = await fetchJobsFromPostgres();
-  const pgTransport = await fetchTransportFromPostgres();
-
-  const jobs = pgJobs && pgJobs.length > 0 ? pgJobs : getJobs();
-  const transport = pgTransport && pgTransport.length > 0 ? pgTransport : getTransport();
+  const { jobs, transport, dbError, dataWarning } = await loadLiveData();
   const quality = getQuality();
   const qualityAlerts = getQualityAlerts();
   const snapshots = getSnapshots();
@@ -41,6 +37,7 @@ export default async function HomePage({
     "overview",
     "jobs",
     "transport",
+    "companies",
     "finance",
     "upload",
     "safety",
@@ -58,6 +55,9 @@ export default async function HomePage({
       initialAdvances={ADVANCE_ROWS}
       initialQualityAlerts={qualityAlerts}
       initialSnapshots={snapshots}
+      finance={getFinance()}
+      initialDbError={dbError}
+      initialDataWarning={dataWarning}
       initialPage={initialPage}
       initialJobNo={searchParams?.job}
       initialEdit={searchParams?.edit === "1"}

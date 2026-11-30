@@ -28,6 +28,7 @@ import {
   AdvanceRecord,
   QualityAlertsReport,
   SnapshotManifestEntry,
+  FinanceRecord,
 } from "@/types/dashboard";
 import { fmtNum, fmtDate } from "@/lib/dashboard-helpers";
 
@@ -37,6 +38,7 @@ import JobsTable from "./dashboard/JobsTable";
 import TransportTable from "./dashboard/TransportTable";
 import SafetyRecoveryView from "./dashboard/SafetyRecoveryView";
 import FinanceView from "./dashboard/FinanceView";
+import CompanyJobsView from "./dashboard/CompanyJobsView";
 import JobDrawer from "./dashboard/JobDrawer";
 import { StagingUploadView } from "./dashboard/StagingUploadView";
 
@@ -53,6 +55,7 @@ import {
   FileSpreadsheet,
   ExternalLink,
   CheckCircle2,
+  Building2,
 } from "lucide-react";
 
 /* ============================================================================
@@ -62,6 +65,7 @@ type PageKey =
   | "overview"
   | "jobs"
   | "transport"
+  | "companies"
   | "finance"
   | "upload"
   | "safety";
@@ -78,6 +82,10 @@ const PAGE_META: Record<PageKey, { title: string; sub: string }> = {
   transport: {
     title: "ตารางเดินรถในประเทศ",
     sub: "สถานะตู้คอนเทนเนอร์ 20'/40' และรถบรรทุกขนส่งสินค้า",
+  },
+  companies: {
+    title: "จำนวนงานรายบริษัท",
+    sub: "Top 10 บริษัท จำนวนงานต่อปี ต่อเดือน และปริมาณงานรายเดือน",
   },
   finance: {
     title: "Revenue / Cost / Net Profit",
@@ -106,6 +114,12 @@ interface DashboardClientProps {
   initialQualityAlerts?: QualityAlertsReport;
   /** ประวัติ Snapshot สำหรับกู้คืน */
   initialSnapshots?: SnapshotManifestEntry[];
+  /** รายรับ-ต้นทุน-กำไรรายงาน */
+  finance?: FinanceRecord[];
+  /** อ่านฐานข้อมูลไม่สำเร็จตอนโหลดหน้า */
+  initialDbError?: boolean;
+  /** ข้อความเตือนเมื่อข้อมูลไม่ได้มาจากฐานข้อมูล */
+  initialDataWarning?: string | null;
   /** หน้าที่ต้องการให้แสดงเป็นหน้าแรก */
   initialPage?: PageKey;
   /** รหัส Job No ที่ต้องการเปิด Drawer ทันที (ถ้ามี) */
@@ -121,6 +135,9 @@ export default function DashboardClient({
   initialAdvances,
   initialQualityAlerts,
   initialSnapshots,
+  finance = [],
+  initialDbError = false,
+  initialDataWarning = null,
   initialPage = "overview",
   initialJobNo,
   initialEdit = false,
@@ -135,6 +152,10 @@ export default function DashboardClient({
   const [jobs, setJobs] = useState<JobRecord[]>(initialJobs);
   const [transport, setTransport] = useState<TransportRecord[]>(initialTransport);
   const [advances, setAdvances] = useState<AdvanceRecord[]>(initialAdvances);
+
+  // สถานะแหล่งข้อมูล: ใช้เตือนผู้ใช้เมื่อกำลังดูข้อมูลสำรอง
+  const [dbError, setDbError] = useState(initialDbError);
+  const [dataWarning, setDataWarning] = useState<string | null>(initialDataWarning);
 
   // ข้อมูลด้านความปลอดภัย และข้อผิดพลาดที่ระบบตรวจจับได้
   const [qualityAlerts, setQualityAlerts] = useState<QualityAlertsReport>(
@@ -235,8 +256,20 @@ export default function DashboardClient({
         method: "POST",
         cache: "no-store",
       });
-      if (res.ok) {
-        const data = await res.json();
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.ok) {
+        if (!silent) showToast("รีเฟรชข้อมูลไม่สำเร็จ ข้อมูลบนหน้าจออาจไม่เป็นปัจจุบัน");
+        return;
+      }
+      setDbError(Boolean(data.dbError));
+      if (data.dbError) {
+        // ไม่เอาข้อมูลสำรองมาทับข้อมูลบนหน้าจอ
+        setDataWarning(
+          "เชื่อมต่อฐานข้อมูลไม่สำเร็จ ข้อมูลบนหน้าจออาจไม่เป็นปัจจุบัน"
+        );
+        if (!silent) showToast("รีเฟรชไม่สำเร็จ: เชื่อมต่อฐานข้อมูลไม่ได้");
+      } else {
+        setDataWarning(data.dataWarning || null);
         if (Array.isArray(data.jobs)) setJobs(data.jobs);
         if (Array.isArray(data.transport)) setTransport(data.transport);
         if (Array.isArray(data.advances)) setAdvances(data.advances);
@@ -245,9 +278,8 @@ export default function DashboardClient({
         setLastSynced(new Date());
         if (!silent) {
           showToast(
-            `ซิงก์ข้อมูลสดจาก SharePoint สำเร็จ (${
-              data.totalJobs || data.jobs.length
-            } งาน)`
+            data.dataWarning ||
+              `รีเฟรชข้อมูลสำเร็จ (${data.totalJobs || data.jobs.length} งาน)`
           );
         }
       }
@@ -318,6 +350,7 @@ export default function DashboardClient({
               { id: "overview", label: "ภาพรวมงาน", icon: LayoutDashboard },
               { id: "jobs", label: "ทะเบียนชิปเมนท์", icon: Briefcase },
               { id: "transport", label: "ตารางเดินรถ", icon: Truck },
+              { id: "companies", label: "งานรายบริษัท", icon: Building2 },
               { id: "finance", label: "Revenue / Cost / Profit", icon: Wallet },
               { id: "upload", label: "นำเข้าไฟล์ FWD", icon: UploadCloud },
               {
@@ -428,6 +461,14 @@ export default function DashboardClient({
          * PAGE BODY: RENDER DYNAMIC VIEW ACCORDING TO ACTIVE PAGE
          * ------------------------------------------------------------------ */}
         <main className="p-4 lg:p-8 max-w-[1600px] w-full mx-auto">
+          {dataWarning && (
+            <div
+              role="alert"
+              className="mb-4 rounded-lg border border-[#f59e0b] bg-[#fef3c7] px-4 py-3 text-sm font-semibold text-[#92400e]"
+            >
+              {dataWarning}
+            </div>
+          )}
           <div key={page} className="animate-view-in space-y-6">
             {/* VIEW 1: EXECUTIVE OVERVIEW */}
             {page === "overview" && (
@@ -464,16 +505,32 @@ export default function DashboardClient({
             />
           )}
 
-          {/* VIEW 4: REVENUE / COST / NET PROFIT (MOCK UX/UI) */}
+          {/* VIEW 3.5: JOB VOLUME BY COMPANY */}
+          {page === "companies" && (
+            <CompanyJobsView
+              jobs={jobs}
+              finance={finance}
+              onSelectJobNo={(jobNo) => setSelectedJobNo(jobNo)}
+            />
+          )}
+
+          {/* VIEW 4: REVENUE / COST / NET PROFIT */}
           {page === "finance" && (
             <FinanceView
               jobs={jobs}
+              finance={finance}
               onSelectJobNo={(jobNo) => setSelectedJobNo(jobNo)}
             />
           )}
 
           {/* VIEW 5: UPLOAD & AUTO-UPDATE PIPELINE (STAGING SANDBOX) */}
-          {page === "upload" && (
+          {page === "upload" && dbError && (
+            <div className="rounded-xl border border-[#e7e5e4] bg-white p-6 text-sm text-[#44403c]">
+              ปิดการนำเข้าไฟล์ชั่วคราว เพราะยังอ่านฐานข้อมูลไม่ได้ การนำเข้าตอนนี้อาจเขียนข้อมูลเก่าทับข้อมูลจริง
+              เมื่อฐานข้อมูลกลับมาแล้วให้โหลดหน้านี้ใหม่
+            </div>
+          )}
+          {page === "upload" && !dbError && (
             <StagingUploadView
               jobs={jobs}
               transport={transport}

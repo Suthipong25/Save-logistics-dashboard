@@ -79,6 +79,16 @@ export interface JobRecord {
   dataSource?: string;
 }
 
+/** รายรับ-ต้นทุนรายงาน จากรายงาน Summary Shipment By Profit */
+export interface FinanceRecord {
+  jobNo: string;
+  customer: string;
+  month: string | null; // YYYY-MM
+  revenue: number;
+  cost: number;
+  profit: number;
+}
+
 export interface TransportRecord {
   id?: string;
   transportNo: string;

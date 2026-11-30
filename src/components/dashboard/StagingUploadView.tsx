@@ -237,6 +237,14 @@ export function StagingUploadView({
       setUploadProgress(3);
       const data = await resp.json();
 
+      if (resp.status === 503) {
+        // ฐานข้อมูลอ่านไม่ได้ ห้ามใช้ตัวอ่าน CSV สำรองฝั่งเบราว์เซอร์ต่อ
+        setIsProcessing(false);
+        setUploadProgress(-1);
+        showToast(data.error || "ระบบยังไม่พร้อมรับไฟล์");
+        return;
+      }
+
       if (!resp.ok || !data.ok) {
         throw new Error(data.error || "ไม่สามารถอ่านไฟล์ได้");
       }
@@ -656,7 +664,9 @@ export function StagingUploadView({
             t.isNew || t.isDateChanged || t.isDriverChanged || t.isPlateChanged
         ).length || 0);
 
-      if (
+      if (data.warning) {
+        showToast(`⚠️ ${data.warning}`);
+      } else if (
         totalActionable > 0 ||
         parsedJobs.length + parsedTransports.length > 0
       ) {

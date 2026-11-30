@@ -14,24 +14,18 @@
  * ============================================================================
  */
 import { NextRequest, NextResponse } from "next/server";
-import { execFile } from "child_process";
-import { promisify } from "util";
-import fs from "fs/promises";
-import fsSync from "fs";
-import os from "os";
-import path from "path";
 import { getJobs, getTransport } from "@/lib/data-store";
 import {
   fetchJobsFromPostgres,
   fetchTransportFromPostgres,
   upsertJobsToPostgres,
   upsertTransportToPostgres,
+  isDbConfigured,
 } from "@/lib/db";
 import { parseUploadedExcelBuffer, stripModeSuffix } from "@/lib/excel-parser";
 import { verifyWriteRequest } from "@/lib/auth";
 import { JobRecord, TransportRecord } from "@/types/dashboard";
 import {
-  resolveScript,
   mergeStagingJobRows,
   syncJobsToLocalMirror,
   syncTransportToLocalMirror,
@@ -39,20 +33,78 @@ import {
   buildNewJob,
 } from "@/lib/upload-sync-helpers";
 
-const execFileAsync = promisify(execFile);
 export const dynamic = "force-dynamic";
 
 const IS_VERCEL = Boolean(process.env.VERCEL);
 
-async function getCurrentJobs(): Promise<JobRecord[]> {
-  const pg = await fetchJobsFromPostgres();
-  return pg && pg.length > 0 ? pg : getJobs();
+const DB_UNAVAILABLE =
+  "อ่านฐานข้อมูลไม่สำเร็จ จึงหยุดก่อนเพื่อไม่ให้เทียบกับข้อมูลสำรองที่อาจเก่า กรุณาลองใหม่";
+
+/** null = ตั้งค่าฐานข้อมูลไว้แต่อ่านไม่ได้ (ห้ามใช้ไฟล์สำรองแทนในเส้นทางเขียนข้อมูล) */
+async function getCurrentJobs(): Promise<JobRecord[] | null> {
+  return isDbConfigured() ? fetchJobsFromPostgres() : getJobs();
 }
 
-async function getCurrentTransport(): Promise<TransportRecord[]> {
-  const pg = await fetchTransportFromPostgres();
-  return pg && pg.length > 0 ? pg : getTransport();
+async function getCurrentTransport(): Promise<TransportRecord[] | null> {
+  return isDbConfigured() ? fetchTransportFromPostgres() : getTransport();
 }
+
+/** ข้อมูลล่าสุดหลังบันทึก ถ้าอ่านไม่ได้จะไม่ส่งกลับ (การบันทึกยังถือว่าสำเร็จ) */
+async function readAfterSave() {
+  const [jobs, transport] = await Promise.all([getCurrentJobs(), getCurrentTransport()]);
+  return {
+    jobs: jobs ?? undefined,
+    transport: transport ?? undefined,
+    totalJobs: jobs?.length,
+    totalTransport: transport?.length,
+  };
+}
+
+const savedTo = () => (isDbConfigured() ? "ฐานข้อมูล PostgreSQL" : "ไฟล์ข้อมูลในเครื่อง");
+
+/**
+ * บันทึกงานและเที่ยวรถ คืน null เมื่อสำเร็จ หรือข้อความผิดพลาดเมื่อแหล่งข้อมูลหลักไม่ถูกบันทึก
+ * มีฐานข้อมูล: ฐานข้อมูลคือแหล่งหลัก ไฟล์ในเครื่องเป็นสำเนา
+ * ไม่มีฐานข้อมูล: ไฟล์ในเครื่องคือแหล่งหลัก (ใช้บน Vercel ไม่ได้)
+ */
+async function persistUpload(
+  jobs: JobRecord[],
+  trips: any[],
+  mirror: { fullReplace?: boolean; createSnapshot?: boolean } = {}
+): Promise<string | null> {
+  const useDb = isDbConfigured();
+  if (!useDb && IS_VERCEL) return "ยังไม่ได้ตั้งค่าฐานข้อมูล จึงไม่มีที่บันทึกข้อมูล";
+
+  if (useDb) {
+    const jobRes = await upsertJobsToPostgres(jobs);
+    if (!jobRes.success) {
+      return `บันทึกงานลง PostgreSQL ไม่สำเร็จ ยังไม่มีข้อมูลถูกบันทึก: ${jobRes.error || "Unknown DB error"}`;
+    }
+    const tripRes = await upsertTransportToPostgres(trips);
+    if (!tripRes.success) {
+      return `บันทึกเที่ยวรถลง PostgreSQL ไม่สำเร็จ${
+        jobs.length ? ` (งาน ${jobs.length} รายการบันทึกแล้ว)` : ""
+      }: ${tripRes.error || "Unknown DB error"}`;
+    }
+  }
+
+  if (!IS_VERCEL) {
+    try {
+      if (jobs.length > 0) {
+        await syncJobsToLocalMirror(jobs, mirror);
+      }
+      if (trips.length > 0) {
+        await syncTransportToLocalMirror(trips, { createSnapshot: mirror.createSnapshot });
+      }
+    } catch (mirrorErr) {
+      console.warn("[UPLOAD] Local mirror sync warning:", mirrorErr);
+      if (!useDb) return "บันทึกลงไฟล์ข้อมูลในเครื่องไม่สำเร็จ";
+    }
+  }
+  return null;
+}
+
+const saveFailed = (error: string) => NextResponse.json({ ok: false, error }, { status: 500 });
 
 export async function POST(req: NextRequest) {
   try {
@@ -78,37 +130,10 @@ export async function POST(req: NextRequest) {
           : [];
         const tripsToUpsert: any[] = Array.isArray(body.trips) ? body.trips : [];
 
-        if (deltaJobs.length > 0) {
-          const pgRes = await upsertJobsToPostgres(deltaJobs);
-          if (!pgRes.success && IS_VERCEL) {
-            return NextResponse.json(
-              { ok: false, error: `ไม่สามารถบันทึกงานลง PostgreSQL ได้: ${pgRes.error || "Unknown DB error"}` },
-              { status: 500 }
-            );
-          }
-        }
+        const saveError = await persistUpload(deltaJobs, tripsToUpsert);
+        if (saveError) return saveFailed(saveError);
 
-        if (tripsToUpsert.length > 0) {
-          const pgTransRes = await upsertTransportToPostgres(tripsToUpsert);
-          if (!pgTransRes.success && IS_VERCEL) {
-            return NextResponse.json(
-              { ok: false, error: `ไม่สามารถบันทึกเที่ยวรถลง PostgreSQL ได้: ${pgTransRes.error || "Unknown DB error"}` },
-              { status: 500 }
-            );
-          }
-        }
-
-        if (!IS_VERCEL) {
-          try {
-            if (deltaJobs.length > 0) await syncJobsToLocalMirror(deltaJobs);
-            if (tripsToUpsert.length > 0) await syncTransportToLocalMirror(tripsToUpsert);
-          } catch (mirrorErr) {
-            console.warn("[UPLOAD] Local mirror sync warning:", mirrorErr);
-          }
-        }
-
-        const freshJobs = await getCurrentJobs();
-        const freshTransport = await getCurrentTransport();
+        const fresh = await readAfterSave();
 
         return NextResponse.json({
           ok: true,
@@ -116,11 +141,8 @@ export async function POST(req: NextRequest) {
           smartSync: true,
           jobsUpdated: deltaJobs.length,
           transportUpdated: tripsToUpsert.length,
-          totalJobs: freshJobs.length,
-          totalTransport: freshTransport.length,
-          jobs: freshJobs,
-          transport: freshTransport,
-          message: `ซิงค์และบันทึกข้อมูลเรียบร้อย! อัปเดตงาน ${deltaJobs.length} รายการ และเที่ยวรถ ${tripsToUpsert.length} รายการลง Supabase PostgreSQL แล้ว`,
+          ...fresh,
+          message: `บันทึกเรียบร้อย อัปเดตงาน ${deltaJobs.length} รายการ และเที่ยวรถ ${tripsToUpsert.length} รายการลง${savedTo()}แล้ว`,
         });
       }
 
@@ -130,67 +152,47 @@ export async function POST(req: NextRequest) {
         const fullJobs: JobRecord[] | null = Array.isArray(body.jobs) ? body.jobs : null;
         const jobsToUpsert = deltaJobs ?? fullJobs ?? [];
 
-        const pgResult = await upsertJobsToPostgres(jobsToUpsert);
-        if (!pgResult.success && IS_VERCEL) {
+        const fullReplace = Boolean(fullJobs) && !deltaJobs;
+        if (fullReplace && jobsToUpsert.length === 0) {
           return NextResponse.json(
-            { ok: false, error: `ไม่สามารถบันทึกลงฐานข้อมูล PostgreSQL ได้: ${pgResult.error || "Unknown DB error"}` },
-            { status: 500 }
+            { ok: false, error: "รายการงานว่าง ไม่บันทึกเพื่อป้องกันข้อมูลในเครื่องถูกล้าง" },
+            { status: 400 }
           );
         }
+        const saveError = await persistUpload(jobsToUpsert, [], {
+          fullReplace,
+          createSnapshot: true,
+        });
+        if (saveError) return saveFailed(saveError);
 
-        if (!IS_VERCEL) {
-          try {
-            await syncJobsToLocalMirror(jobsToUpsert, {
-              fullReplace: Boolean(fullJobs),
-              createSnapshot: true,
-            });
-          } catch (localErr) {
-            console.warn("[UPLOAD] Local jobs mirror warning:", localErr);
-          }
-        }
-
-        const freshJobs = await getCurrentJobs();
+        const fresh = await readAfterSave();
         return NextResponse.json({
           ok: true,
           saved: true,
-          totalJobs: freshJobs.length,
+          totalJobs: fresh.totalJobs,
           upsertedJobs: jobsToUpsert.length,
-          jobs: freshJobs,
-          message: `บันทึกข้อมูล ${jobsToUpsert.length} รายการลงระบบและ PostgreSQL เรียบร้อยแล้ว`,
+          jobs: fresh.jobs,
+          message: `บันทึกข้อมูล ${jobsToUpsert.length} รายการลง${savedTo()}เรียบร้อยแล้ว`,
         });
       }
 
       // 3. Apply Transport Only
       if (body.action === "apply_transport" && Array.isArray(body.trips)) {
         const tripsToUpsert: any[] = body.trips;
-        const pgResult = await upsertTransportToPostgres(tripsToUpsert);
-        if (!pgResult.success && IS_VERCEL) {
-          return NextResponse.json(
-            { ok: false, error: `ไม่สามารถบันทึกเที่ยวรถลง PostgreSQL ได้: ${pgResult.error || "Unknown DB error"}` },
-            { status: 500 }
-          );
-        }
+        const saveError = await persistUpload([], tripsToUpsert, { createSnapshot: true });
+        if (saveError) return saveFailed(saveError);
 
-        if (!IS_VERCEL) {
-          try {
-            await syncTransportToLocalMirror(tripsToUpsert, { createSnapshot: true });
-          } catch (localErr) {
-            console.warn("[UPLOAD] Local transport mirror warning:", localErr);
-          }
-        }
-
-        const currentJobs = await getCurrentJobs();
-        const currentTransport = await getCurrentTransport();
+        const fresh = await readAfterSave();
 
         return NextResponse.json({
           ok: true,
           saved: true,
-          totalTransport: currentTransport.length,
+          totalTransport: fresh.totalTransport,
           addedTrips: tripsToUpsert.filter((t) => t.isNew || t.actionType === "new").length,
           updatedTrips: tripsToUpsert.filter((t) => !t.isNew && t.actionType !== "new").length,
-          transport: currentTransport,
-          jobs: currentJobs,
-          message: `นำเข้าเที่ยวรถสำเร็จ ${tripsToUpsert.length} รายการ ลงระบบและ PostgreSQL เรียบร้อยแล้ว`,
+          transport: fresh.transport,
+          jobs: fresh.jobs,
+          message: `นำเข้าเที่ยวรถสำเร็จ ${tripsToUpsert.length} รายการ ลง${savedTo()}เรียบร้อยแล้ว`,
         });
       }
     }
@@ -217,6 +219,10 @@ export async function POST(req: NextRequest) {
       const autoApply = formData.get("autoApply") === "true";
       const existingJobs = await getCurrentJobs();
       const existingTransport = await getCurrentTransport();
+      if (!existingJobs || !existingTransport) {
+        return NextResponse.json({ ok: false, error: DB_UNAVAILABLE }, { status: 503 });
+      }
+      const unreadFiles: string[] = [];
 
       const existingTransMap = new Map<string, any>();
       existingTransport.forEach((t) => {
@@ -257,48 +263,24 @@ export async function POST(req: NextRequest) {
         const isTransportMaster =
           fileNameLower.endsWith(".xlsx") && fileNameLower.includes("job_daily");
 
+        // ปิดทางนำเข้าไฟล์ Master ไว้ชั่วคราว: ขั้นตอนเดิมไม่ได้อ่านไฟล์ที่อัปโหลด
+        // แต่ประมวลผลไฟล์อื่นบนเครื่องเซิร์ฟเวอร์แล้วเขียนทับฐานข้อมูล
         if (isBookingMaster || isTransportMaster) {
-          if (IS_VERCEL) {
-            return NextResponse.json(
-              {
-                ok: false,
-                error:
-                  "ไฟล์ Master ขนาดใหญ่ (2026 Booking Report / JOB_Daily) กรุณาซิงค์ผ่านเครื่อง Local ส่วนไฟล์รายงานประจำวัน (.xls/.xlsx/.csv) รองรับบนเว็บ Production นี้ได้ทันทีครับ",
-              },
-              { status: 400 }
-            );
-          }
-
-          const tmpDir = path.join(os.tmpdir(), "save-logistics-uploads");
-          await fs.mkdir(tmpDir, { recursive: true });
-          const tempPath = path.join(tmpDir, `${Date.now()}_${file.name}`);
-          await fs.writeFile(tempPath, buffer);
-
-          const pythonExe = process.env.PYTHON_PATH || "python";
-          const pipelineScript = resolveScript("standardize_pipeline.py");
-          if (fsSync.existsSync(pipelineScript)) {
-            await execFileAsync(pythonExe, [pipelineScript]);
-          }
-          await fs.unlink(tempPath).catch(() => {});
-          const freshJobs = getJobs();
-          const freshTransport = getTransport();
-          await upsertJobsToPostgres(freshJobs).catch(() => {});
-          await upsertTransportToPostgres(freshTransport).catch(() => {});
-
-          return NextResponse.json({
-            ok: true,
-            directApplied: true,
-            fileName: file.name,
-            totalJobs: freshJobs.length,
-            totalTransport: freshTransport.length,
-            jobs: freshJobs,
-            transport: freshTransport,
-            message: `อัปเดตไฟล์ Master สำเร็จ! พบข้อมูล ${freshJobs.length} งาน และ ${freshTransport.length} เที่ยวรถ`,
-          });
+          return NextResponse.json(
+            {
+              ok: false,
+              error: `ปิดการนำเข้าไฟล์ Master ชั่วคราว (${file.name}) จึงไม่มีไฟล์ใดในชุดนี้ถูกบันทึก ไฟล์ที่เข้าข่ายคือ .xlsx ที่ชื่อมี "booking report" หรือ "job_daily" หรือมีขนาดเกิน 2MB`,
+            },
+            { status: 400 }
+          );
         }
 
         // Daily / Departmental reports
         const parsed = parseUploadedExcelBuffer(buffer, file.name, existingJobs);
+        const parsedCount = parsed.ok
+          ? (parsed.transportTrips?.length || 0) + (parsed.rows?.length || 0)
+          : 0;
+        if (parsedCount === 0) unreadFiles.push(file.name);
         if (!parsed.ok) continue;
 
         if (parsed.isTransport && Array.isArray(parsed.transportTrips)) {
@@ -470,6 +452,16 @@ export async function POST(req: NextRequest) {
       const allTransportTrips = Array.from(combinedTripsMap.values());
       const allJobRows = Array.from(combinedJobsMap.values());
 
+      const unreadWarning = unreadFiles.length
+        ? `อ่านข้อมูลไม่ได้ ${unreadFiles.length} ไฟล์: ${unreadFiles.join(", ")}`
+        : null;
+      if (unreadFiles.length === rawFileList.length) {
+        return NextResponse.json(
+          { ok: false, error: unreadWarning },
+          { status: 400 }
+        );
+      }
+
       // If Auto-Apply is requested: save immediately without waiting for preview
       if (autoApply) {
         const actionableJobsToApply: JobRecord[] = [];
@@ -491,15 +483,12 @@ export async function POST(req: NextRequest) {
           (t) => t.isNew || t.isDateChanged || t.isDriverChanged || (t as any).isPlateChanged
         );
 
-        if (actionableJobsToApply.length > 0) {
-          await upsertJobsToPostgres(actionableJobsToApply);
-        }
-        if (actionableTripsToApply.length > 0) {
-          await upsertTransportToPostgres(actionableTripsToApply);
-        }
+        const saveError = await persistUpload(actionableJobsToApply, actionableTripsToApply, {
+          createSnapshot: true,
+        });
+        if (saveError) return saveFailed(saveError);
 
-        const freshJobs = await getCurrentJobs();
-        const freshTransport = await getCurrentTransport();
+        const fresh = await readAfterSave();
 
         return NextResponse.json({
           ok: true,
@@ -508,11 +497,8 @@ export async function POST(req: NextRequest) {
           files: fileResults,
           jobsUpdated: actionableJobsToApply.length,
           transportUpdated: actionableTripsToApply.length,
-          totalJobs: freshJobs.length,
-          totalTransport: freshTransport.length,
-          jobs: freshJobs,
-          transport: freshTransport,
-          message: `⚡ ซิงค์อัตโนมัติสำเร็จ ${rawFileList.length} ไฟล์! อัปเดตงาน ${actionableJobsToApply.length} รายการ และเที่ยวรถ ${actionableTripsToApply.length} เที่ยวลง Supabase ทันที`,
+          ...fresh,
+          message: `${unreadWarning ? `⚠️ ${unreadWarning} • ` : ""}บันทึกอัตโนมัติ: อัปเดตงาน ${actionableJobsToApply.length} รายการ และเที่ยวรถ ${actionableTripsToApply.length} เที่ยว ลง${savedTo()}`,
         });
       }
 
@@ -525,13 +511,14 @@ export async function POST(req: NextRequest) {
         multiple: rawFileList.length > 1,
         filesCount: rawFileList.length,
         files: fileResults,
+        warning: unreadWarning,
         hasTransport,
         hasJobs,
         isTransport: hasTransport && !hasJobs,
         totalRows: allJobRows.length,
         rows: allJobRows,
         transportTrips: allTransportTrips,
-        message: `อ่านข้อมูลสำเร็จ ${rawFileList.length} ไฟล์ (${allJobRows.length} งาน • ${allTransportTrips.length} เที่ยวรถ)`,
+        message: `อ่านข้อมูลสำเร็จ ${rawFileList.length - unreadFiles.length} ไฟล์ (${allJobRows.length} งาน • ${allTransportTrips.length} เที่ยวรถ)`,
       });
     }
 
