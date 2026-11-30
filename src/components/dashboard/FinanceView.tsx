@@ -3,7 +3,6 @@
 import React, { useMemo, useState } from "react";
 import { FinanceRecord, JobRecord } from "@/types/dashboard";
 import { fmtNum, fmtMonth, SERVICES } from "@/lib/dashboard-helpers";
-import MonthlyMoneyChart from "./MonthlyMoneyChart";
 import { Search, TrendingUp, TrendingDown } from "lucide-react";
 
 interface FinanceViewProps {
@@ -227,8 +226,6 @@ export default function FinanceView({ jobs, finance, onSelectJobNo }: FinanceVie
           </div>
         </div>
       </section>
-
-      <MonthlyMoneyChart finance={finance} year={activeYear} month={month} onSelectMonth={selectMonth} />
 
       {/* 2. ปุ่มเลือกดูตามประเภทบริการ (คลิกเพื่อกรองตารางได้ทันที) */}
       {byService.length > 0 && (
