@@ -1,6 +1,7 @@
 import fs from "fs";
 import path from "path";
 import { execFile } from "child_process";
+import type { FreightDataset } from "@/lib/freight-parser";
 import {
   FinanceRecord,
   JobRecord,
@@ -243,3 +244,25 @@ export function getSnapshots(): SnapshotManifestEntry[] {
 }
 
 export const ADVANCE_ROWS: AdvanceRecord[] = [];
+
+/* ============================================================================
+ * AIR / OCEAN FREIGHT (สำรองจากไฟล์ data/freight.json ← scripts/build_freight.ts หรืออัปโหลดในแท็บ)
+ * ข้อมูลหลักอยู่ใน Supabase (public.freight_jobs) — ไฟล์นี้ไม่ commit เพราะมีชื่อลูกค้า
+ * ============================================================================ */
+const EMPTY_FREIGHT: FreightDataset = { records: [], generatedAt: "", sources: [] };
+
+export function getFreight(): FreightDataset {
+  try {
+    const raw = fs.readFileSync(getDataFilePath("freight.json"), "utf-8");
+    const parsed = JSON.parse(raw) as FreightDataset;
+    if (Array.isArray(parsed.records)) return parsed;
+  } catch {}
+  return EMPTY_FREIGHT;
+}
+
+export async function saveFreight(dataset: FreightDataset): Promise<void> {
+  const targetPath = path.join(DATA_DIR, "freight.json");
+  const tmpPath = path.join(DATA_DIR, `freight.json.tmp.${Date.now()}`);
+  await fs.promises.writeFile(tmpPath, JSON.stringify(dataset, null, 1), "utf-8");
+  await fs.promises.rename(tmpPath, targetPath);
+}

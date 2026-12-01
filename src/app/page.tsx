@@ -15,6 +15,7 @@ type PageKey =
   | "transport"
   | "companies"
   | "finance"
+  | "freight"
   | "upload"
   | "safety";
 
@@ -27,7 +28,7 @@ export default async function HomePage({
     edit?: string;
   };
 }) {
-  const { jobs, transport, finance, dbError, dataWarning } = await loadLiveData();
+  const { jobs, transport, finance, freight, dbError, dataWarning } = await loadLiveData();
   const quality = getQuality();
   const qualityAlerts = getQualityAlerts();
   const snapshots = getSnapshots();
@@ -38,6 +39,7 @@ export default async function HomePage({
     "transport",
     "companies",
     "finance",
+    "freight",
     "upload",
     "safety",
   ];
@@ -55,6 +57,7 @@ export default async function HomePage({
       initialQualityAlerts={qualityAlerts}
       initialSnapshots={snapshots}
       finance={finance}
+      initialFreight={freight}
       initialDbError={dbError}
       initialDataWarning={dataWarning}
       initialPage={initialPage}

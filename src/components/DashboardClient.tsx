@@ -41,6 +41,8 @@ import FinanceView from "./dashboard/FinanceView";
 import CompanyJobsView from "./dashboard/CompanyJobsView";
 import JobDrawer from "./dashboard/JobDrawer";
 import { StagingUploadView } from "./dashboard/StagingUploadView";
+import FreightView from "./dashboard/FreightView";
+import { withoutFreightJobs, type FreightDataset } from "@/lib/freight-parser";
 
 import {
   LayoutDashboard,
@@ -48,6 +50,7 @@ import {
   Truck,
   Wallet,
   UploadCloud,
+  Globe2,
   ShieldCheck,
   Menu,
   Search,
@@ -67,6 +70,7 @@ type PageKey =
   | "transport"
   | "companies"
   | "finance"
+  | "freight"
   | "upload"
   | "safety";
 
@@ -90,6 +94,10 @@ const PAGE_META: Record<PageKey, { title: string; sub: string }> = {
   finance: {
     title: "Revenue / Cost / Net Profit",
     sub: "สรุปรายรับ ต้นทุน และกำไรสุทธิรายชิปเมนท์",
+  },
+  freight: {
+    title: "AIR/OCEAN FREIGHT",
+    sub: "งานขนส่งระหว่างประเทศ SI Ocean Import · SE Ocean Export · AI Air Import · AE Air Export",
   },
   upload: {
     title: "นำเข้าและประมวลผลไฟล์",
@@ -116,6 +124,8 @@ interface DashboardClientProps {
   initialSnapshots?: SnapshotManifestEntry[];
   /** รายรับ-ต้นทุน-กำไรรายงาน */
   finance?: FinanceRecord[];
+  /** งาน AIR/OCEAN FREIGHT (SI/SE/AI/AE) */
+  initialFreight?: FreightDataset;
   /** อ่านฐานข้อมูลไม่สำเร็จตอนโหลดหน้า */
   initialDbError?: boolean;
   /** ข้อความเตือนเมื่อข้อมูลไม่ได้มาจากฐานข้อมูล */
@@ -136,6 +146,7 @@ export default function DashboardClient({
   initialQualityAlerts,
   initialSnapshots,
   finance = [],
+  initialFreight,
   initialDbError = false,
   initialDataWarning = null,
   initialPage = "overview",
@@ -152,6 +163,12 @@ export default function DashboardClient({
   const [jobs, setJobs] = useState<JobRecord[]>(initialJobs);
   const [transport, setTransport] = useState<TransportRecord[]>(initialTransport);
   const [advances, setAdvances] = useState<AdvanceRecord[]>(initialAdvances);
+  const [freight, setFreight] = useState<FreightDataset>(
+    initialFreight ?? { records: [], generatedAt: "", sources: [] }
+  );
+  // ทะเบียนชิปเมนท์: ไม่แสดงงาน Freight (SI/SE/AI/AE) — ดูได้ในแท็บ AIR/OCEAN FREIGHT
+  // (ข้อมูลในฐานข้อมูลไม่ถูกลบ แค่ไม่แสดง · StagingUploadView ยังใช้ jobs เต็มในการจับคู่)
+  const shipmentJobs = useMemo(() => withoutFreightJobs(jobs), [jobs]);
 
   // สถานะแหล่งข้อมูล: ใช้เตือนผู้ใช้เมื่อกำลังดูข้อมูลสำรอง
   const [dbError, setDbError] = useState(initialDbError);
@@ -353,6 +370,7 @@ export default function DashboardClient({
               { id: "transport", label: "ตารางเดินรถ", icon: Truck },
               { id: "companies", label: "งานรายบริษัท", icon: Building2 },
               { id: "finance", label: "Revenue / Cost / Profit", icon: Wallet },
+              { id: "freight", label: "AIR/OCEAN FREIGHT", icon: Globe2 },
               { id: "upload", label: "นำเข้าไฟล์ FWD", icon: UploadCloud },
               {
                 id: "safety",
@@ -483,7 +501,7 @@ export default function DashboardClient({
             {/* VIEW 2: ALL SHIPMENTS TABLE */}
             {page === "jobs" && (
               <JobsTable
-                jobs={jobs}
+                jobs={shipmentJobs}
                 monthFilter={monthFilter}
                 setMonthFilter={setMonthFilter}
                 onSelectJobNo={(jobNo) => setSelectedJobNo(jobNo)}
@@ -516,6 +534,11 @@ export default function DashboardClient({
               finance={finance}
               onSelectJobNo={(jobNo) => setSelectedJobNo(jobNo)}
             />
+          )}
+
+          {/* VIEW 4.5: AIR/OCEAN FREIGHT */}
+          {page === "freight" && (
+            <FreightView dataset={freight} onDatasetChange={setFreight} showToast={showToast} />
           )}
 
           {/* VIEW 5: UPLOAD & AUTO-UPDATE PIPELINE (STAGING SANDBOX) */}
