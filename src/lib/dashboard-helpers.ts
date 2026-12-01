@@ -395,3 +395,14 @@ export function classifyContainer(raw: string | undefined): string {
   if (low.includes("20")) return "20' DC";
   return "รถบรรทุก 4/6 ล้อ";
 }
+
+/**
+ * จำแนกสถานะเที่ยวรถ (ใช้ร่วมกับการตรวจเที่ยวรถที่หายไปจากรายงาน Transport)
+ * ส่งมอบแล้ว → Completed · ยกเลิก → Cancelled · อื่นๆ → Control
+ */
+export function tripStage(t: { status?: string | null }): "Control" | "Completed" | "Cancelled" {
+  const s = String(t.status || "");
+  if (s.includes("ส่งมอบ") || /deliver|complete/i.test(s)) return "Completed";
+  if (s.includes("ยกเลิก") || /cancel/i.test(s)) return "Cancelled";
+  return "Control";
+}
