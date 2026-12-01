@@ -98,6 +98,8 @@ interface FreightViewProps {
 
 export default function FreightView({ dataset, onDatasetChange, showToast }: FreightViewProps) {
   const records = dataset.records;
+  /** ส่วนตัวเลขของเลขงาน เช่น "SI26120004" → "26120004" */
+  const jobSeq = (jobNo: string) => jobNo.replace(/^\D+/, "");
   const [mode, setMode] = useState<ModeTab>("all");
   const [q, setQ] = useState("");
   const [month, setMonth] = useState("all");
@@ -147,7 +149,7 @@ export default function FreightView({ dataset, onDatasetChange, showToast }: Fre
     const d = sortDir === "asc" ? 1 : -1;
     list.sort((a, b) => {
       let va = "", vb = "";
-      if (sortCol === "jobNo") { va = a.jobNo; vb = b.jobNo; }
+      if (sortCol === "jobNo") { va = jobSeq(a.jobNo); vb = jobSeq(b.jobNo); }
       else if (sortCol === "eta") { va = a.eta; vb = b.eta; }
       else if (sortCol === "customer") { va = a.customer; vb = b.customer; }
       else { va = a.jobDate; vb = b.jobDate; }
@@ -156,7 +158,8 @@ export default function FreightView({ dataset, onDatasetChange, showToast }: Fre
         if (!vb) return -1;
         return va.localeCompare(vb) * d;
       }
-      return b.jobNo.localeCompare(a.jobNo);
+      // วันเดียวกัน: เรียงตามเลขรันของงาน (yymm + ลำดับ) ใหม่→เก่า ไม่ขึ้นกับตัวอักษร SI/SE/AI/AE
+      return jobSeq(b.jobNo).localeCompare(jobSeq(a.jobNo)) || b.jobNo.localeCompare(a.jobNo);
     });
     return list;
   }, [baseFiltered, mode, sortCol, sortDir]);
