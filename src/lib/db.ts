@@ -185,9 +185,24 @@ export async function fetchTransportFromPostgres(): Promise<TransportRecord[] | 
   }
 }
 
+/** ทุกแถวที่ใช้เลขงานนี้ (เลขงานซ้ำได้ เช่น แถวชิปเมนท์กับแถว Transport) — null = อ่านฐานข้อมูลไม่ได้ */
+export async function fetchJobRowsByNoFromPostgres(jobNo: string): Promise<JobRecord[] | null> {
+  const p = getDbPool();
+  if (!p) return null;
+  try {
+    const res = await p.query(`${JOB_SELECT_SQL} WHERE job_no = $1 ORDER BY id ASC;`, [jobNo]);
+    return res.rows.map(mapPostgresJobRow);
+  } catch (err) {
+    console.warn("[DB] Failed to fetch job rows from PostgreSQL:", err);
+    return null;
+  }
+}
+
+/** rowId: แก้เฉพาะแถวนั้น (ใช้เสมอเมื่อรู้ id เพราะเลขงานซ้ำได้) */
 export async function updateJobInPostgres(
   jobNo: string,
-  patch: Partial<JobRecord>
+  patch: Partial<JobRecord>,
+  rowId?: string
 ): Promise<boolean> {
   const p = getDbPool();
   if (!p) return false;
@@ -234,7 +249,8 @@ export async function updateJobInPostgres(
 
   if (setClauses.length === 0) return false;
   setClauses.push("updated_at = CURRENT_TIMESTAMP");
-  values.push(jobNo);
+  values.push(rowId ?? jobNo);
+  const whereCol = rowId ? "id" : "job_no";
 
   const applyUpdate = async (poolInstance: Pool) => {
     let client: PoolClient;
@@ -247,7 +263,7 @@ export async function updateJobInPostgres(
     try {
       await client.query("BEGIN");
       const result = await client.query(
-        `UPDATE public.jobs SET ${setClauses.join(", ")} WHERE job_no = $${paramIdx}`,
+        `UPDATE public.jobs SET ${setClauses.join(", ")} WHERE ${whereCol} = $${paramIdx}`,
         values
       );
       // ไม่มีแถวถูกแก้ = ไม่ได้บันทึกจริง ห้ามรายงานว่าสำเร็จ

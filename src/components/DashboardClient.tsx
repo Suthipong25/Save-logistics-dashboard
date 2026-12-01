@@ -319,7 +319,10 @@ export default function DashboardClient({
    */
   const handleJobUpdated = (updatedJob: JobRecord) => {
     setJobs((prev) =>
-      prev.map((j) => (j.jobNo === updatedJob.jobNo ? updatedJob : j))
+      // เลขงานซ้ำได้ — แทนที่เฉพาะแถวเดียวกัน (id) ถ้าไม่มี id จึงใช้เลขงาน
+      prev.map((j) =>
+        (updatedJob.id ? j.id === updatedJob.id : j.jobNo === updatedJob.jobNo) ? updatedJob : j
+      )
     );
     setHighlightedJobNo(updatedJob.jobNo);
     setTimeout(() => {

@@ -131,13 +131,15 @@ export default function JobDrawer({
       ...changes,
       expectedVersion: selectedJob.version || 1,
     };
+    // เลขงานซ้ำได้ — ส่ง id ของแถวที่เปิดอยู่ให้ server แก้ถูกแถว
+    const body = { ...patch, id: selectedJob.id };
 
     setSaving(true);
     try {
       const resp = await fetch(`/api/jobs/${encodeURIComponent(selectedJob.jobNo)}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(patch),
+        body: JSON.stringify(body),
       });
 
       const resData = await resp.json().catch(() => ({}));
@@ -183,6 +185,7 @@ export default function JobDrawer({
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          id: selectedJob.id,
           updateStatus: formattedStatus,
           expectedVersion: selectedJob.version || 1,
         }),

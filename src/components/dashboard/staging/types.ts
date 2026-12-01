@@ -2,6 +2,10 @@ import { JobRecord, TransportRecord } from "@/types/dashboard";
 
 export interface StagingRecord {
   id: string;
+  /** id ของแถวในระบบที่จะอัปเดต (จาก /api/uploads — เลขงานซ้ำได้ จึงต้องแก้ด้วย id) */
+  targetId?: string;
+  /** ระบุแถวที่จะอัปเดตไม่ได้ชัดเจน — ห้ามเลือกและห้ามบันทึก */
+  isAmbiguous?: boolean;
   actionType: "update" | "new";
   jobNo: string;
   joinNo?: string;
@@ -313,6 +317,8 @@ export function buildNewJob(stg: any, currentTotalJobs: number): JobRecord {
 
 /** ตรวจสอบว่างานนี้อนุญาตให้เลือกนำเข้า/อัปเดตได้หรือไม่ */
 export const isSelectable = (r: StagingRecord): boolean => {
+  // 0. เลขงานซ้ำและระบุแถวไม่ได้ — ข้ามและแจ้ง ห้ามเดา
+  if (r.isAmbiguous) return false;
   // 1. Genuine new jobs (>= Nov 2026, complete info)
   if (
     r.isGenuineNew &&

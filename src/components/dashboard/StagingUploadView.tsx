@@ -130,6 +130,9 @@ export function StagingUploadView({
     }
   };
 
+  // Helper map: row id → งาน (ใช้กับ targetId จาก server)
+  const jobsById = useMemo(() => new Map(jobs.map((j) => [String(j.id), j] as const)), [jobs]);
+
   // Helper map: Exact Job No & Join No index
   const existingJobMap = useMemo(() => {
     const map = new Map<string, JobRecord>();
@@ -386,8 +389,15 @@ export function StagingUploadView({
           const effectiveKey = (r.jobNo || r.joinNo || "")
             .replace(/\s*\((SEA|AIR)\)\s*$/i, "")
             .toUpperCase();
-          const existing = existingJobMap.get(effectiveKey);
-          const existsInMaster = Boolean(existing);
+          // ใช้ผลจับคู่จาก server (row id) ก่อน — เลขงานซ้ำและระบุแถวไม่ได้ = ไม่เทียบ/ไม่อัปเดต
+          const isAmbiguous = Boolean(r.isAmbiguous);
+          const existing: JobRecord | undefined = isAmbiguous
+            ? undefined
+            : (r.targetId ? jobsById.get(String(r.targetId)) : undefined) ||
+              existingJobMap.get(effectiveKey);
+          const existsInMaster = Boolean(existing) || isAmbiguous;
+          // เทียบความต่างได้เฉพาะเมื่อรู้แถวที่ตรงกันแน่นอน
+          const canDiff = Boolean(existing);
           const rowIsCustoms = r.fileType
             ? r.fileType === "customs"
             : Boolean(r.declarationNo || r.customsStatus || isCustomsDetected);
@@ -427,7 +437,7 @@ export function StagingUploadView({
             dateDiffs.push(`ETA: ${exEta || "-"} ➔ ${incEta}`);
           if (incTime && exTime && incTime !== exTime)
             dateDiffs.push(`เวลา: ${exTime} ➔ ${incTime}`);
-          const isDateChanged = existsInMaster && dateDiffs.length > 0;
+          const isDateChanged = canDiff && dateDiffs.length > 0;
           const dateChangeDiff = dateDiffs.join(" • ");
 
           const customsDiffs: string[] = [];
@@ -487,7 +497,7 @@ export function StagingUploadView({
               `สถานะใบขน: ${effectiveExCustoms || "-"} ➔ ${r.customsStatus}`
             );
           }
-          const isCustomsChanged = existsInMaster && customsDiffs.length > 0;
+          const isCustomsChanged = canDiff && customsDiffs.length > 0;
           const customsChangeDiff = customsDiffs.join(" • ");
 
           const incStatus = r.status || "";
@@ -495,7 +505,7 @@ export function StagingUploadView({
           const exStatus = existing?.status || "";
           const exStatusDetail = existing?.statusDetail || "";
           const isStatusChanged = Boolean(
-            existsInMaster &&
+            canDiff &&
               r.hasExplicitStatus &&
               incStatus &&
               (incStatus !== exStatus ||
@@ -511,7 +521,7 @@ export function StagingUploadView({
           const incCust = String(r.customer || "").trim();
           const exCust = String(existing?.customer || "").trim();
           const isCustChanged = Boolean(
-            existsInMaster &&
+            canDiff &&
               incCust &&
               incCust !== "—" &&
               incCust !== "ลูกค้าใหม่" &&
@@ -523,32 +533,32 @@ export function StagingUploadView({
           const incBl = String(r.bl || r.mbl || r.hbl || "").trim();
           const exBl = String(existing?.mbl || existing?.bl || existing?.hbl || "").trim();
           const hasBlCol = Boolean(r.hasBlColumn) && !rowIsCustoms;
-          if (existsInMaster && incBl && incBl !== "—" && incBl !== exBl) {
+          if (canDiff && incBl && incBl !== "—" && incBl !== exBl) {
             metaDiffs.push(`BL: ${exBl || "-"} ➔ ${incBl}`);
-          } else if (existsInMaster && !incBl && exBl && hasBlCol) {
+          } else if (canDiff && !incBl && exBl && hasBlCol) {
             metaDiffs.push(`BL: ${exBl} ➔ (ล้างค่า B/L)`);
           }
           const incInv = String(r.invoiceNo || "").trim();
           const exInv = String(existing?.invoiceNo || "").trim();
-          if (existsInMaster && incInv && incInv !== "—" && incInv !== exInv) {
+          if (canDiff && incInv && incInv !== "—" && incInv !== exInv) {
             metaDiffs.push(`INV: ${exInv || "-"} ➔ ${incInv}`);
           }
           const incCntr = String(r.containerType || "").trim();
           const exCntr = String(existing?.containerType || "").trim();
-          if (existsInMaster && incCntr && incCntr !== "—" && incCntr !== exCntr) {
+          if (canDiff && incCntr && incCntr !== "—" && incCntr !== exCntr) {
             metaDiffs.push(`Volume: ${exCntr || "-"} ➔ ${incCntr}`);
           }
           const incComm = String(r.commodity || "").trim();
           const exComm = String(existing?.commodity || "").trim();
-          if (existsInMaster && incComm && incComm !== "—" && incComm !== exComm) {
+          if (canDiff && incComm && incComm !== "—" && incComm !== exComm) {
             metaDiffs.push(`สินค้า: ${exComm || "-"} ➔ ${incComm}`);
           }
           const incCs = String(r.csName || "").trim();
           const exCs = String(existing?.csName || "").trim();
-          if (existsInMaster && incCs && incCs !== "—" && incCs !== exCs) {
+          if (canDiff && incCs && incCs !== "—" && incCs !== exCs) {
             metaDiffs.push(`CS: ${exCs || "-"} ➔ ${incCs}`);
           }
-          const isMetaChanged = existsInMaster && metaDiffs.length > 0;
+          const isMetaChanged = canDiff && metaDiffs.length > 0;
           const metaChangeDiff = metaDiffs.join(" • ");
 
           let note =
@@ -558,7 +568,10 @@ export function StagingUploadView({
               ? "valid"
               : "warning";
 
-          if (existsInMaster) {
+          if (isAmbiguous) {
+            vStatus = "warning";
+            note = r.validationNote || "⚠️ ข้ามการอัปเดต: เลขงานซ้ำและระบุแถวไม่ได้";
+          } else if (existsInMaster) {
             if (isDateChanged || isCustomsChanged || isStatusChanged || isMetaChanged || r.isChanged) {
               vStatus = "valid";
               note = `🔄 อัปเดต: ${[
@@ -590,6 +603,8 @@ export function StagingUploadView({
 
           return {
             id: r.id || `row-${idx}-${effectiveKey}`,
+            targetId: existing?.id || undefined,
+            isAmbiguous,
             jobNo: effectiveKey,
             joinNo: r.joinNo || undefined,
             actionType: (existsInMaster ? "update" : "new") as "update" | "new",
@@ -598,7 +613,7 @@ export function StagingUploadView({
               r.customer && r.customer !== "—"
                 ? r.customer
                 : existsInMaster
-                ? existingJobMap.get(effectiveKey)?.customer || "—"
+                ? existing?.customer || "—"
                 : "ลูกค้าใหม่",
             declarationNo:
               r.declarationNo &&
@@ -795,7 +810,14 @@ export function StagingUploadView({
       }
     });
 
+    const idIndexMap = new Map<string, number>();
+    updatedJobsList.forEach((j, idx) => {
+      if (j.id) idIndexMap.set(String(j.id), idx);
+    });
+
     for (const stg of recordsToApply) {
+      // เลขงานซ้ำและระบุแถวไม่ได้ — ข้าม ห้ามเดาหรือสร้างงานใหม่
+      if (stg.isAmbiguous) continue;
       const stgKey = stg.jobNo.trim().toUpperCase();
       const stgJoin = (stg.joinNo || "")
         .trim()
@@ -803,6 +825,7 @@ export function StagingUploadView({
         .replace(/\s*\((SEA|AIR)\)\s*$/i, "")
         .trim();
       const existingIdx =
+        (stg.targetId ? idIndexMap.get(String(stg.targetId)) : undefined) ??
         jobIndexMap.get(stgKey) ??
         (stgJoin ? jobIndexMap.get(stgJoin) : undefined);
 

@@ -27,6 +27,7 @@ import {
 import { parseUploadedExcelBuffer, stripModeSuffix } from "@/lib/excel-parser";
 import { verifyWriteRequest } from "@/lib/auth";
 import { tripStage } from "@/lib/dashboard-helpers";
+import { buildJobMatchIndex, matchShipmentJob } from "@/lib/job-match";
 import { parseFinanceReport, diffFinance, saveFinance, isFinanceRecord } from "@/lib/finance-report";
 import { FinanceRecord, JobRecord, TransportRecord } from "@/types/dashboard";
 import {
@@ -284,6 +285,11 @@ export async function POST(req: NextRequest) {
         }
       });
 
+      // เลขงานซ้ำได้ (เช่น แถวชิปเมนท์กับแถว Transport) — จับคู่ด้วย job-match และแก้ด้วย row id
+      // ถ้าระบุแถวไม่ได้ชัดเจน (ambiguous) ให้ข้ามการอัปเดตและแจ้ง ห้ามเดา
+      const jobIndex = buildJobMatchIndex(existingJobs);
+      const jobsById = new Map(existingJobs.map((j) => [String(j.id), j] as const));
+
       const fileResults: Array<{
         name: string;
         fileType: string;
@@ -428,10 +434,19 @@ export async function POST(req: NextRequest) {
             const rawJoin = stripModeSuffix(String(r.joinNo || ""));
             if (!rawKey && !rawJoin) continue;
 
-            const existing =
-              (rawKey ? existingJobMap.get(rawKey) : undefined) ||
-              (rawJoin ? existingJobMap.get(rawJoin) : undefined);
-            const exists = Boolean(existing);
+            const match = matchShipmentJob(jobIndex, {
+              jobNo: rawKey,
+              joinNo: rawJoin,
+              bl: r.bl,
+              mbl: r.mbl,
+              hbl: r.hbl,
+              invoiceNo: r.invoiceNo,
+              customer: r.customer,
+            });
+            const isAmbiguous = match.status === "ambiguous";
+            const existing = match.status === "matched" ? match.job : undefined;
+            // ambiguous ถือว่ามีงานอยู่แล้ว (ห้ามสร้างงานใหม่) แต่ไม่อัปเดต
+            const exists = Boolean(existing) || isAmbiguous;
 
             const canonicalKey = existing
               ? stripModeSuffix(existing.jobNo)
@@ -455,6 +470,7 @@ export async function POST(req: NextRequest) {
             const isActionable =
               isGenuineNew ||
               (exists &&
+                !isAmbiguous &&
                 (Boolean(r.isDateChanged) ||
                   Boolean(r.isStatusChanged) ||
                   Boolean(r.isCustomsChanged) ||
@@ -471,6 +487,11 @@ export async function POST(req: NextRequest) {
                   ? rawKey
                   : r.joinNo || "",
               fileType: parsed.fileType || "fwd",
+              targetId: existing?.id,
+              isAmbiguous,
+              ...(isAmbiguous
+                ? { validationNote: `⚠️ ข้ามการอัปเดต: ${match.reason} — กรุณาแก้ในทะเบียนชิปเมนท์เอง` }
+                : {}),
               isPastOrOld,
               isBlankDummy,
               isGenuineNew,
@@ -592,11 +613,12 @@ export async function POST(req: NextRequest) {
       if (autoApply) {
         const actionableJobsToApply: JobRecord[] = [];
         for (const stg of allJobRows) {
+          if (stg.isAmbiguous) continue;
           if (
             stg.actionType === "update" &&
             (stg.isDateChanged || stg.isStatusChanged || stg.isCustomsChanged || stg.isChanged)
           ) {
-            const existing = existingJobMap.get(stg.jobNo.toUpperCase());
+            const existing = stg.targetId ? jobsById.get(String(stg.targetId)) : undefined;
             if (existing) {
               actionableJobsToApply.push(buildUpdatedJob(existing, stg));
             }
@@ -619,6 +641,7 @@ export async function POST(req: NextRequest) {
         }
 
         const fresh = await readAfterSave();
+        const ambiguousCount = allJobRows.filter((r) => r.isAmbiguous).length;
 
         return NextResponse.json({
           ok: true,
@@ -631,7 +654,7 @@ export async function POST(req: NextRequest) {
           transportUpdated: actionableTripsToApply.length,
           ...fresh,
           ...(allTransportTrips.length > 0 ? { missingTrips } : {}),
-          message: `${unreadWarning ? `⚠️ ${unreadWarning} • ` : ""}บันทึกอัตโนมัติ: อัปเดตงาน ${actionableJobsToApply.length} รายการ และเที่ยวรถ ${actionableTripsToApply.length} เที่ยว ลง${savedTo()}${finance ? ` • ข้อมูลการเงิน ${financeRecords.length} งาน` : ""}`,
+          message: `${unreadWarning ? `⚠️ ${unreadWarning} • ` : ""}บันทึกอัตโนมัติ: อัปเดตงาน ${actionableJobsToApply.length} รายการ และเที่ยวรถ ${actionableTripsToApply.length} เที่ยว ลง${savedTo()}${finance ? ` • ข้อมูลการเงิน ${financeRecords.length} งาน` : ""}${ambiguousCount > 0 ? ` • ข้าม ${ambiguousCount} งานที่เลขซ้ำและระบุแถวไม่ได้` : ""}`,
         });
       }
 

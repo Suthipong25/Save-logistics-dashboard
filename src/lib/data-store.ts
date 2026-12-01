@@ -143,9 +143,16 @@ function syncJobToPostgresAsync(jobNo: string, patch: Partial<JobRecord>): void 
   }
 }
 
-export function updateJobInMemory(jobNo: string, patch: Partial<JobRecord>): JobRecord | null {
+export function updateJobInMemory(
+  jobNo: string,
+  patch: Partial<JobRecord>,
+  rowId?: string
+): JobRecord | null {
   const jobs = getJobs();
-  const idx = jobs.findIndex((j) => j.jobNo === jobNo);
+  // เลขงานซ้ำได้ — ถ้ารู้ id ให้แก้เฉพาะแถวนั้น
+  const idx = rowId
+    ? jobs.findIndex((j) => String(j.id) === rowId)
+    : jobs.findIndex((j) => j.jobNo === jobNo);
   if (idx === -1) return null;
 
   // 1. Instant in-memory mutation (< 0.1ms)

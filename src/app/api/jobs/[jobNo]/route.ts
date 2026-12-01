@@ -2,7 +2,12 @@ import { NextRequest, NextResponse } from "next/server";
 import crypto from "crypto";
 import { verifyWriteRequest } from "@/lib/auth";
 import { getJobs, updateJobInMemory } from "@/lib/data-store";
-import { updateJobInPostgres, fetchJobByNoFromPostgres, isDbConfigured } from "@/lib/db";
+import {
+  updateJobInPostgres,
+  fetchJobByNoFromPostgres,
+  fetchJobRowsByNoFromPostgres,
+  isDbConfigured,
+} from "@/lib/db";
 
 const SHEET_COLUMN_MAP: Record<
   string,
@@ -121,13 +126,27 @@ export async function PATCH(
   const jobNo = decodeURIComponent(params.jobNo);
   const body = await req.json();
 
-  // 1. ตรวจสอบว่ามีหมายเลขงานอยู่ในระบบหรือไม่ (ฐานข้อมูลก่อน ไฟล์ jobs.json อาจเก่า)
-  const currentJob =
-    (await fetchJobByNoFromPostgres(jobNo)) ||
-    getJobs().find((j) => j.jobNo === jobNo);
-  if (!currentJob) {
+  // 1. หาแถวที่จะแก้ (ฐานข้อมูลก่อน ไฟล์ jobs.json อาจเก่า)
+  // เลขงานซ้ำได้ จึงต้องระบุด้วย id — ระบุไม่ได้ชัดเจนให้ตอบ 409 ห้ามเดา
+  const pgRows = await fetchJobRowsByNoFromPostgres(jobNo);
+  const candidates =
+    pgRows && pgRows.length > 0 ? pgRows : getJobs().filter((j) => j.jobNo === jobNo);
+  if (candidates.length === 0) {
     return NextResponse.json({ error: "ไม่พบหมายเลขงานนี้" }, { status: 404 });
   }
+  const requestedId = body?.id ? String(body.id) : "";
+  const currentJob = requestedId
+    ? candidates.find((j) => String(j.id) === requestedId)
+    : candidates.length === 1
+    ? candidates[0]
+    : undefined;
+  if (!currentJob) {
+    return NextResponse.json(
+      { ok: false, error: "ระบุงานที่จะแก้ไม่ได้ (เลขงานซ้ำหรือข้อมูลเปลี่ยนแล้ว) กรุณารีเฟรชหน้าแล้วลองใหม่" },
+      { status: 409 }
+    );
+  }
+  const rowId = currentJob.id ? String(currentJob.id) : undefined;
 
   // Whitelist ฟิลด์ที่อนุญาตให้แก้ไขผ่านหน้าเว็บ (ไม่รวม status / statusDetail / statusRaw เพราะสถานะจะเปลี่ยนเฉพาะเมื่ออัปโหลดไฟล์เอกสารเท่านั้น)
   const allowedKeys = [
@@ -169,7 +188,7 @@ export async function PATCH(
   // 4. บันทึกลงฐานข้อมูลก่อน ถ้าไม่สำเร็จต้องหยุด ไม่ส่งต่อไป Excel หรือไฟล์ในเครื่อง
   const dbConfigured = isDbConfigured();
   const dbSynced = dbConfigured
-    ? await updateJobInPostgres(jobNo, { ...sanitizedPatch, version: nextVersion })
+    ? await updateJobInPostgres(jobNo, { ...sanitizedPatch, version: nextVersion }, rowId)
     : false;
   if (dbConfigured && !dbSynced) {
     return NextResponse.json(
@@ -235,10 +254,11 @@ export async function PATCH(
   }
 
   // 6. อัปเดตข้อมูลในระบบเว็บและเพิ่มเลข version + 1
-  const updated = updateJobInMemory(jobNo, {
-    ...sanitizedPatch,
-    version: nextVersion,
-  });
+  const updated = updateJobInMemory(
+    jobNo,
+    { ...sanitizedPatch, version: nextVersion },
+    rowId
+  );
 
   // ไม่มีฐานข้อมูล: ต้องมีงานในไฟล์ในเครื่องจึงถือว่าบันทึกได้
   if (!dbConfigured && !updated) {
