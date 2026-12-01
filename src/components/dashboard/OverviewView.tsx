@@ -32,11 +32,6 @@ import {
   JobStage,
 } from "@/lib/dashboard-helpers";
 import TrendChart, { SERIES_LIST } from "./TrendChart";
-import { FREIGHT_ROW_PREFIX } from "@/lib/freight-parser";
-
-// งาน Freight (AIR/OCEAN) ติดตามในแท็บของตัวเอง ไม่นำมาแสดงในคิวงานค้างของทะเบียนชิปเมนท์
-// (คลิกแล้วเปิด drawer ของทะเบียนชิปเมนท์ไม่ได้)
-const isFreightRow = (j: JobRecord) => (j.id || "").startsWith(FREIGHT_ROW_PREFIX);
 import { Calendar } from "lucide-react";
 import {
   OverviewKpiCards,
@@ -145,7 +140,7 @@ export default function OverviewView({
         customers.add(job.consignee || job.customer);
       }
       const age = daysOpen(job);
-      if (!isFreightRow(job) && isOpen(job) && age !== null && age > 0) overdue += 1;
+      if (isOpen(job) && age !== null && age > 0) overdue += 1;
     }
 
     // 1.3 จำแนกสถานะงานตามลำดับ FWD System (ดู classifyJob ด้านบน)
@@ -214,12 +209,12 @@ export default function OverviewView({
     // คำนวณงานค้างเลยกำหนด
     const allOverdueJobs = yearJobs
       .map((j) => ({ ...j, _age: daysOpen(j) }))
-      .filter((j) => !isFreightRow(j) && isOpen(j) && j._age !== null && j._age > 0)
+      .filter((j) => isOpen(j) && j._age !== null && j._age > 0)
       .sort((a, b) => (b._age || 0) - (a._age || 0));
 
     const monthOverdueJobs = targetJobs
       .map((j) => ({ ...j, _age: daysOpen(j) }))
-      .filter((j) => !isFreightRow(j) && isOpen(j) && j._age !== null && j._age > 0)
+      .filter((j) => isOpen(j) && j._age !== null && j._age > 0)
       .sort((a, b) => (b._age || 0) - (a._age || 0));
 
     const isShowingAllFallback =
