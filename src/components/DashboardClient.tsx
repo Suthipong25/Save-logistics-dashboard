@@ -42,7 +42,7 @@ import CompanyJobsView from "./dashboard/CompanyJobsView";
 import JobDrawer from "./dashboard/JobDrawer";
 import { StagingUploadView } from "./dashboard/StagingUploadView";
 import FreightView from "./dashboard/FreightView";
-import { withoutFreightJobs, type FreightDataset } from "@/lib/freight-parser";
+import { mergeFreightIntoJobs, withoutFreightJobs, type FreightDataset } from "@/lib/freight-parser";
 
 import {
   LayoutDashboard,
@@ -169,6 +169,9 @@ export default function DashboardClient({
   // ทะเบียนชิปเมนท์: ไม่แสดงงาน Freight (SI/SE/AI/AE) — ดูได้ในแท็บ AIR/OCEAN FREIGHT
   // (ข้อมูลในฐานข้อมูลไม่ถูกลบ แค่ไม่แสดง · StagingUploadView ยังใช้ jobs เต็มในการจับคู่)
   const shipmentJobs = useMemo(() => withoutFreightJobs(jobs), [jobs]);
+  // หน้าภาพรวม: แถว Freight นับงาน AIR/OCEAN ทั้งหมดจากแท็บ AIR/OCEAN FREIGHT
+  // และตัดแถวชิปเมนท์ที่ใช้เลขงาน Freight ออก เพื่อไม่นับซ้ำในแถว SEA/AIR
+  const overviewJobs = useMemo(() => mergeFreightIntoJobs(jobs, freight.records), [jobs, freight]);
 
   // สถานะแหล่งข้อมูล: ใช้เตือนผู้ใช้เมื่อกำลังดูข้อมูลสำรอง
   const [dbError, setDbError] = useState(initialDbError);
@@ -484,7 +487,7 @@ export default function DashboardClient({
             {/* VIEW 1: EXECUTIVE OVERVIEW */}
             {page === "overview" && (
               <OverviewView
-                jobs={jobs}
+                jobs={overviewJobs}
                 transport={transport}
                 monthFilter={monthFilter}
                 setMonthFilter={setMonthFilter}
