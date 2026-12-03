@@ -104,7 +104,8 @@ export default function FreightView({ dataset, onDatasetChange, showToast }: Fre
   const [q, setQ] = useState("");
   const [month, setMonth] = useState("all");
   const [status, setStatus] = useState<StatusFilter>("all");
-  const [sortCol, setSortCol] = useState<SortCol>("jobDate");
+  // ค่าเริ่มต้น: เรียงตามเลขงาน (yymm + เลขรัน) ใหม่ไปเก่า ทุกประเภท
+  const [sortCol, setSortCol] = useState<SortCol>("jobNo");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
   const [page, setPage] = useState(1);
   const [expanded, setExpanded] = useState<string | null>(null);
@@ -158,8 +159,12 @@ export default function FreightView({ dataset, onDatasetChange, showToast }: Fre
         if (!vb) return -1;
         return va.localeCompare(vb) * d;
       }
-      // วันเดียวกัน: เรียงตามเลขรันของงาน (yymm + ลำดับ) ใหม่→เก่า ไม่ขึ้นกับตัวอักษร SI/SE/AI/AE
-      return jobSeq(b.jobNo).localeCompare(jobSeq(a.jobNo)) || b.jobNo.localeCompare(a.jobNo);
+      // ค่าเท่ากัน: เลขงานใหม่ก่อน → วันเปิดงานใหม่ก่อน → เลขงานเต็ม
+      return (
+        jobSeq(b.jobNo).localeCompare(jobSeq(a.jobNo)) ||
+        b.jobDate.localeCompare(a.jobDate) ||
+        b.jobNo.localeCompare(a.jobNo)
+      );
     });
     return list;
   }, [baseFiltered, mode, sortCol, sortDir]);
