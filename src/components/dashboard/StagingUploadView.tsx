@@ -639,6 +639,7 @@ export function StagingUploadView({
             etd: r.etd || (rowIsCustoms ? null : r.submitDate) || null,
             eta: r.eta || null,
             submitDate: r.submitDate || null,
+            jobDate: r.jobDate || null,
             containerType: r.containerType || undefined,
             grossWeight: r.grossWeight ?? null,
             cbm: r.cbm ?? null,

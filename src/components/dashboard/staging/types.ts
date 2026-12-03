@@ -22,6 +22,8 @@ export interface StagingRecord {
   etd?: string | null;
   eta?: string | null;
   submitDate?: string | null;
+  /** วันเปิดงาน (JOB DATE ในรายงาน Booking List) */
+  jobDate?: string | null;
   containerType?: string;
   grossWeight?: number | null;
   cbm?: number | null;
@@ -246,11 +248,19 @@ export function buildNewJob(stg: any, currentTotalJobs: number): JobRecord {
       : "SEA Import"
   ) as JobRecord["service"];
 
-  const finalDate = isExp
-    ? stg.etd || stg.submitDate || stg.eta
-    : stg.eta || stg.submitDate || stg.etd;
+  // วันอ้างอิง: ขาออก ETD / ขาเข้า ETA → วันยื่น → วันเปิดงาน (JOB DATE ในรายงาน Booking List)
+  const finalDate =
+    (isExp
+      ? stg.etd || stg.submitDate || stg.eta
+      : stg.eta || stg.submitDate || stg.etd) ||
+    stg.jobDate ||
+    null;
+  // ไม่มีวันที่เลย: ใช้ yymm จากเลขงาน (CBSI2611xxxx → 2026-11) ก่อนเดาเป็นเดือนปัจจุบัน
+  const noMonth = String(stg.jobNo || "").match(/^[A-Z]+(\d{2})(\d{2})/i);
   const opMonth = finalDate
     ? finalDate.slice(0, 7)
+    : noMonth && +noMonth[2] >= 1 && +noMonth[2] <= 12
+    ? `20${noMonth[1]}-${noMonth[2]}`
     : new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 7);
   const resolvedStatus = (
     stg.hasExplicitStatus && stg.status
