@@ -37,7 +37,7 @@ export default function FinanceView({ jobs, finance, onSelectJobNo }: FinanceVie
   const [serviceFilter, setServiceFilter] = useState("all");
   const [profitFilter, setProfitFilter] = useState<"all" | "profit" | "loss">("all");
 
-  const [year, setYear] = useState<number | null>(null);
+  const [year, setYear] = useState<number | "all" | null>(null);
   const [month, setMonth] = useState<number | null>(null);
   const [page, setPage] = useState(0);
 
@@ -54,14 +54,20 @@ export default function FinanceView({ jobs, finance, onSelectJobNo }: FinanceVie
 
   const rows: FinanceRow[] = useMemo(() => {
     const serviceByJob = new Map(jobs.map((j) => [j.jobNo, j.service as string]));
-    const prefix = month === null ? `${activeYear}-` : `${activeYear}-${String(month + 1).padStart(2, "0")}`;
-    return finance
-      .filter((r) => r.month?.startsWith(prefix))
+    const filteredFinance =
+      activeYear === "all"
+        ? finance
+        : finance.filter((r) =>
+            r.month?.startsWith(
+              month === null ? `${activeYear}-` : `${activeYear}-${String(month + 1).padStart(2, "0")}`
+            )
+          );
+    return filteredFinance
       .map((r) => ({
         jobNo: r.jobNo,
         customer: r.customer,
         service: serviceByJob.get(r.jobNo) || serviceFromJobNo(r.jobNo),
-        month: r.month!,
+        month: r.month ?? "",
         revenue: r.revenue,
         cost: r.cost,
         netProfit: r.profit,
@@ -129,16 +135,34 @@ export default function FinanceView({ jobs, finance, onSelectJobNo }: FinanceVie
     <div className="space-y-5">
       {years.length > 0 && (
         <div className="flex flex-wrap items-center gap-3">
-          <div className="inline-flex rounded-lg border border-[#d6d3d1] overflow-hidden text-xs font-semibold bg-white">
+          <div
+            role="group"
+            aria-label="เลือกปีที่แสดง"
+            className="inline-flex rounded-lg border border-[#d6d3d1] overflow-hidden text-xs font-semibold bg-white"
+          >
+            <button
+              type="button"
+              aria-pressed={activeYear === "all"}
+              onClick={() => {
+                setYear("all");
+                selectMonth(null);
+              }}
+              className={`px-3.5 h-9 border-l first:border-l-0 border-[#e7e5e4] cursor-pointer transition-[background-color,color] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#ea580c] ${
+                activeYear === "all" ? "bg-[#1c1917] text-white" : "text-[#44403c] hover:bg-[#f8f7f5]"
+              }`}
+            >
+              ทั้งหมด
+            </button>
             {years.map((y) => (
               <button
                 key={y}
                 type="button"
+                aria-pressed={activeYear === y}
                 onClick={() => {
                   setYear(y);
                   selectMonth(null);
                 }}
-                className={`px-3.5 h-9 border-l first:border-l-0 border-[#e7e5e4] cursor-pointer num ${
+                className={`px-3.5 h-9 border-l first:border-l-0 border-[#e7e5e4] cursor-pointer num transition-[background-color,color] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#ea580c] ${
                   activeYear === y ? "bg-[#1c1917] text-white" : "text-[#44403c] hover:bg-[#f8f7f5]"
                 }`}
               >
@@ -147,9 +171,13 @@ export default function FinanceView({ jobs, finance, onSelectJobNo }: FinanceVie
             ))}
           </div>
           <span className="text-xs font-semibold text-[#44403c]">
-            {month === null ? `ทั้งปี ${activeYear}` : fmtMonth(`${activeYear}-${String(month + 1).padStart(2, "0")}`)}
+            {activeYear === "all"
+              ? "ทุกปีทั้งหมด"
+              : month === null
+              ? `ทั้งปี ${activeYear}`
+              : fmtMonth(`${activeYear}-${String(month + 1).padStart(2, "0")}`)}
           </span>
-          {month !== null && (
+          {activeYear !== "all" && month !== null && (
             <button
               type="button"
               onClick={() => selectMonth(null)}
