@@ -472,7 +472,7 @@ export default function FreightView({ dataset, onDatasetChange, showToast, initi
         </div>
 
         {/* TABLE */}
-        <div className="overflow-x-auto">
+        <div className="table-scroll" style={{ ["--th-bg" as string]: "#f5f5f4" }}>
           <table className="w-full text-left border-collapse min-w-[1180px]">
             <thead className="bg-[#f5f5f4] text-[11px] uppercase tracking-wide text-slate-500">
               <tr>

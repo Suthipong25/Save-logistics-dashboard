@@ -313,7 +313,7 @@ export default function TransportTable({
       {/* --------------------------------------------------------------------
        * TABLE: รายการเที่ยวรถในตารางเดินรถ
        * -------------------------------------------------------------------- */}
-      <div className="overflow-x-auto">
+      <div className="table-scroll">
         <table className="w-full text-left border-collapse min-w-[1080px]">
           <thead>
             <tr className="bg-[#f4f2ee] border-b border-[#e7e5e4] text-xs font-bold text-[#1c1917]">

@@ -19,7 +19,7 @@
  * ============================================================================
  */
 
-import React, { useMemo } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { JobRecord, TransportRecord } from "@/types/dashboard";
 import {
   MONTHS,
@@ -30,6 +30,8 @@ import {
   isOpen,
   classifyJob,
   JobStage,
+  isExportJob,
+  isValidIso,
 } from "@/lib/dashboard-helpers";
 import TrendChart, { SERIES_LIST } from "./TrendChart";
 import { Calendar } from "lucide-react";
@@ -90,9 +92,22 @@ export default function OverviewView({
       : year !== null && years.includes(year)
       ? year
       : years[0] ?? new Date().getFullYear();
+  // งาน SH ที่ไม่มี ETA/ETD ของตัวเอง → ยืมจากงาน Join (เช่น SH… Join SI…)
+  const jobsWithDeadline = useMemo(() => {
+    const byNo = new Map<string, JobRecord>();
+    for (const j of jobs) if (j.jobNo && j.service !== "Transport") byNo.set(j.jobNo.trim().toUpperCase(), j);
+    return jobs.map((j) => {
+      if (!j.joinNo || j.service === "Transport") return j;
+      const exp = isExportJob(j);
+      if (exp ? isValidIso(j.etd) : isValidIso(j.eta)) return j;
+      const src = byNo.get(j.joinNo.trim().toUpperCase());
+      if (!src) return j;
+      return exp ? { ...j, etd: src.etd || j.etd } : { ...j, eta: src.eta || j.eta };
+    });
+  }, [jobs]);
   const yearJobs = useMemo(
-    () => jobs.filter((j) => getJobMonth(j)?.startsWith(`${activeYear}-`)),
-    [jobs, activeYear]
+    () => jobsWithDeadline.filter((j) => getJobMonth(j)?.startsWith(`${activeYear}-`)),
+    [jobsWithDeadline, activeYear]
   );
   const monthOptions = [
     { key: "all", label: "ทุกเดือน" },
@@ -220,9 +235,10 @@ export default function OverviewView({
     const isShowingAllFallback =
       monthFilter !== "all" && monthOverdueJobs.length === 0 && allOverdueJobs.length > 0;
 
+    // แสดงงานค้างทั้งหมด (ไม่ตัด 10 รายการ — ตารางเลื่อนได้)
     const exceptions = isShowingAllFallback
-      ? allOverdueJobs.slice(0, 10)
-      : (monthOverdueJobs.length > 0 ? monthOverdueJobs.slice(0, 10) : allOverdueJobs.slice(0, 10));
+      ? allOverdueJobs
+      : (monthOverdueJobs.length > 0 ? monthOverdueJobs : allOverdueJobs);
 
     const allOverdueCount = allOverdueJobs.length;
     const transportCount = targetJobs.filter((j) => j.service === "Transport").length;
@@ -231,6 +247,25 @@ export default function OverviewView({
     const total = totalWithTransport;
     const completed = byStatus.Completed || 0;
     const open = (byStatus["In Progress"] || 0) + (byStatus.Booking || 0);
+
+    // แยก 3 ส่วนสำหรับ KPI: Shipment (SEA/AIR) · Transport · Freight
+    const jobSegment = (list: JobRecord[]) => ({
+      total: list.length,
+      completed: list.filter((j) => j.status === "Completed").length,
+      open: list.filter((j) => isOpen(j)).length,
+      booking: list.filter((j) => classifyJob(j) === "Booking").length,
+      control: list.filter((j) => classifyJob(j) === "Control").length,
+      waiting: list.filter((j) => classifyJob(j) === "Waiting").length,
+      overdue: list.filter((j) => {
+        const age = daysOpen(j);
+        return isOpen(j) && age !== null && age > 0;
+      }).length as number | null,
+    });
+    const segments = {
+      shipment: jobSegment(targetJobs.filter((j) => j.service !== "Transport" && j.service !== "Freight")),
+      transport: jobSegment(targetJobs.filter((j) => j.service === "Transport")),
+      freight: jobSegment(targetJobs.filter((j) => j.service === "Freight")),
+    };
 
     const bookingCount = matrixTotals.booking;
     const controlCount = matrixTotals.control;
@@ -255,6 +290,7 @@ export default function OverviewView({
       controlCount,
       waitingCount,
       services,
+      segments,
       matrixRows,
       matrixTotals,
       months,
@@ -294,15 +330,18 @@ export default function OverviewView({
     };
   };
 
-  // วันที่อ้างอิงของงาน: ขาออกใช้ ETD, ขาเข้าใช้ ETA
+  // วันที่อ้างอิงของงาน: Export ใช้ ETD, Import ใช้ ETA (ไม่มีค่อย fallback วันอื่น)
   const jobDayKey = (j: JobRecord) => {
     const s = (j.service || "").toLowerCase();
     const jn = (j.jobNo || "").toUpperCase();
     const isExp = s.includes("export") || /^(SH)?(SE|AE)/.test(jn);
     const isImp = s.includes("import") || /^(SH)?(SI|AI)/.test(jn);
-    if (isExp) return j.etd || j.jobDate || "";
-    if (isImp) return j.eta || j.jobDate || j.etd || "";
-    return j.jobDate || j.etd || j.eta || "";
+    const d = isExp
+      ? j.etd || j.eta || j.jobDate
+      : isImp
+        ? j.eta || j.etd || j.jobDate
+        : j.etd || j.eta || j.jobDate;
+    return String(d || "");
   };
 
   const buildMonths = (list: JobRecord[]) =>
@@ -326,7 +365,8 @@ export default function OverviewView({
   const buildDaily = (list: JobRecord[]) => {
     const [year, month] = activeTargetMonth.split("-").map(Number);
     const daysInMonth = new Date(year, month, 0).getDate();
-    const monthJobs = list.filter((j) => getJobMonth(j) === activeTargetMonth);
+    // จับงานทั้งหมดจากวัน ETD/ETA โดยตรง (ไม่อิงเดือนของชีต) — งานที่ ETD/ETA ตกเดือนนี้จะถูกนับครบ
+    const monthJobs = list.filter((j) => jobDayKey(j).startsWith(activeTargetMonth));
     const monthName = THAI_MONTH_SHORT[(month || 11) - 1] || "";
     return Array.from({ length: daysInMonth }, (_, idx) => {
       const day = idx + 1;
@@ -344,22 +384,98 @@ export default function OverviewView({
   const overallChart = useMemo(
     () => ({
       months: buildMonths(yearJobs),
-      daily: buildDaily(yearJobs),
+      daily: buildDaily(jobsWithDeadline),
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [yearJobs, activeTargetMonth]
+    [yearJobs, jobsWithDeadline, activeTargetMonth]
   );
 
-  // ข้อมูล 4 กราฟแยกตามสถานะงาน
-  const stageCharts = useMemo(
-    () =>
-      STAGE_CHARTS.map((s) => {
-        const list = yearJobs.filter((j) => classifyJob(j) === s.key);
-        return { ...s, months: buildMonths(list), daily: buildDaily(list) };
-      }),
+  /* --------------------------------------------------------------------------
+   * 4 กราฟสถานะ: นับตาม "วันที่งานเข้าแต่ละสถานะ" (log สะสม ไม่หักออกเมื่องานเดินต่อ)
+   * - มี log ใน job_history (field_name = "stage") → ใช้วันที่จาก log
+   * - ไม่มี log (งานก่อนเริ่มเก็บ log) → ประมาณจากวันที่ในงาน:
+   *   Booking = วันเปิดงาน, Control = ETD (Export) / ETA (Import), Waiting/Complete = วันเคลียร์
+   * -------------------------------------------------------------------------- */
+  const [stageLog, setStageLog] = useState<{ key: string; stage: JobStage; date: string }[]>([]);
+  useEffect(() => {
+    let alive = true;
+    fetch("/api/stage-log", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (alive && Array.isArray(d?.entries)) setStageLog(d.entries);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [jobs]);
+
+  const stageCharts = useMemo(() => {
+    const ORDER: JobStage[] = ["Booking", "Control", "Waiting", "Completed"];
+    const firstDate = new Map<string, Map<JobStage, string>>();
+    for (const e of stageLog) {
+      if (!ORDER.includes(e.stage)) continue;
+      const m = firstDate.get(e.key) ?? new Map<JobStage, string>();
+      if (!m.has(e.stage)) m.set(e.stage, e.date);
+      firstDate.set(e.key, m);
+    }
+    const iso = (d?: string | null) => (d && /^\d{4}-\d{2}-\d{2}/.test(d) ? d.slice(0, 10) : "");
+    const estimate = (st: JobStage, j: JobRecord) => {
+      const deadline = iso(jobDayKey(j));
+      if (st === "Booking") return iso(j.jobDate) || deadline;
+      if (st === "Control") return deadline;
+      return iso(j.clearDate) || deadline;
+    };
+
+    const events: Record<string, { job: JobRecord; date: string }[]> = {
+      Booking: [],
+      Control: [],
+      Waiting: [],
+      Completed: [],
+    };
+    for (const j of jobsWithDeadline) {
+      const logged = firstDate.get(String(j.id || ""));
+      const cur = classifyJob(j);
+      const reached = cur === "Cancelled" ? -1 : ORDER.indexOf(cur);
+      ORDER.forEach((st, i) => {
+        const date = logged?.get(st) || (i <= reached ? estimate(st, j) : "");
+        if (date) events[st].push({ job: j, date });
+      });
+    }
+
+    const pick = (ev: { job: JobRecord; date: string }[], prefix: string) =>
+      ev.filter((e) => e.date.startsWith(prefix)).map((e) => e.job);
+    const [y, m] = activeTargetMonth.split("-").map(Number);
+    const daysInMonth = new Date(y, m, 0).getDate();
+    const monthName = THAI_MONTH_SHORT[(m || 11) - 1] || "";
+
+    return STAGE_CHARTS.map((s) => {
+      const ev = events[s.key] || [];
+      return {
+        ...s,
+        months: Array.from({ length: 12 }, (_, idx) => {
+          const mKey = `${activeYear}-${String(idx + 1).padStart(2, "0")}`;
+          return {
+            key: mKey,
+            label: THAI_MONTH_SHORT[idx],
+            fullLabel: `${THAI_MONTH_NAMES[idx]} ${activeYear}`,
+            ...countByService(pick(ev, mKey)),
+          };
+        }),
+        daily: Array.from({ length: daysInMonth }, (_, idx) => {
+          const day = idx + 1;
+          const dKey = `${activeTargetMonth}-${String(day).padStart(2, "0")}`;
+          return {
+            key: dKey,
+            label: String(day),
+            fullLabel: `วันที่ ${day} ${monthName} ${activeYear}`,
+            ...countByService(pick(ev, dKey)),
+          };
+        }),
+      };
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [yearJobs, activeTargetMonth]
-  );
+  }, [jobsWithDeadline, activeYear, activeTargetMonth, stageLog]);
 
   /* ==========================================================================
    * 2. RENDER UI
@@ -483,6 +599,7 @@ export default function OverviewView({
               {monthFilter === "all"
                 ? "รายเดือน ม.ค.–ธ.ค. · คลิกแท่งเพื่อดูรายวันของเดือนนั้น"
                 : `รายวัน 1–31 · ${fmtMonth(monthFilter)}`}
+              {" · นับตามวันที่งานเข้าแต่ละสถานะ (สะสม งานที่เดินต่อยังนับในสถานะเดิม)"}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11.5px] text-slate-600">

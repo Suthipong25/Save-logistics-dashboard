@@ -68,6 +68,7 @@ export default function CompanyJobsView({ jobs, finance, onSelectJobNo }: Compan
   const [month, setMonth] = useState<number | null>(null); // 0-11 หรือ null = ทั้งปี
   const [service, setService] = useState<string>("all");
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  const [rankMode, setRankMode] = useState<"top10" | "all">("top10");
 
   const activeYear = years.includes(year) ? year : years[0];
 
@@ -114,10 +115,13 @@ export default function CompanyJobsView({ jobs, finance, onSelectJobNo }: Compan
   const scoped = useMemo(() => companies.filter((c) => c.total > 0), [companies]);
   const scopedTotal = useMemo(() => scoped.reduce((a, c) => a + c.total, 0), [scoped]);
 
-  const top10 = useMemo(
-    () => [...scoped].sort((a, b) => b.total - a.total || a.name.localeCompare(b.name, "en")).slice(0, 10),
+  const rankedAll = useMemo(
+    () => [...scoped].sort((a, b) => b.total - a.total || a.name.localeCompare(b.name, "en")),
     [scoped]
   );
+  const top10 = useMemo(() => rankedAll.slice(0, 10), [rankedAll]);
+  // สลับดู Top 10 / ทุกบริษัท
+  const ranked = rankMode === "all" ? rankedAll : top10;
   const top10Max = Math.max(1, ...top10.map((c) => c.total));
   const top10Share = scopedTotal ? Math.round((top10.reduce((a, c) => a + c.total, 0) / scopedTotal) * 100) : 0;
 
@@ -219,17 +223,41 @@ export default function CompanyJobsView({ jobs, finance, onSelectJobNo }: Compan
 
       {/* ---------------- TOP 10 บริษัท ---------------- */}
       <section className="bg-white rounded-xl border border-[#e7e5e4] p-5">
-        <div className="flex items-center justify-between gap-2 mb-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
           <h2 className="text-sm font-bold text-[#1c1917] flex items-center gap-2">
-            <Trophy className="w-4 h-4 text-[#ea580c]" /> Top 10 บริษัท · {periodLabel}
+            <Trophy className="w-4 h-4 text-[#ea580c]" />
+            {rankMode === "all" ? `ทุกบริษัท (${fmtNum(rankedAll.length)})` : "Top 10 บริษัท"} · {periodLabel}
           </h2>
-          <span className="text-xs text-[#57534e]">จำนวนงาน</span>
+          <div className="inline-flex rounded-lg bg-[#f5f5f4] p-0.5" role="group" aria-label="จำนวนบริษัทที่แสดง">
+            {(
+              [
+                ["top10", "Top 10"],
+                ["all", `ทุกบริษัท (${fmtNum(rankedAll.length)})`],
+              ] as const
+            ).map(([k, label]) => (
+              <button
+                key={k}
+                type="button"
+                aria-pressed={rankMode === k}
+                onClick={() => setRankMode(k)}
+                className={`px-3 py-1 rounded-md text-xs font-semibold cursor-pointer transition-colors ${
+                  rankMode === k ? "bg-[#ea580c] text-white shadow-xs" : "text-[#57534e] hover:text-[#1c1917]"
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
         </div>
-        {top10.length === 0 ? (
+        {ranked.length === 0 ? (
           <Empty />
         ) : (
-          <ol className="grid grid-cols-1 lg:grid-cols-2 gap-x-8 gap-y-1">
-            {top10.map((c, i) => (
+          <ol
+            className={`grid grid-cols-1 lg:grid-cols-2 gap-x-8 gap-y-1 ${
+              rankMode === "all" ? "max-h-[560px] overflow-y-auto pr-1" : ""
+            }`}
+          >
+            {ranked.map((c, i) => (
               <li key={c.key}>
                 <button
                   type="button"
@@ -250,7 +278,7 @@ export default function CompanyJobsView({ jobs, finance, onSelectJobNo }: Compan
                     <span className="mt-1 block h-1.5 rounded-full bg-[#f5f5f4] overflow-hidden">
                       <span
                         className="block h-full rounded-full bg-[#ea580c]"
-                        style={{ width: `${(c.total / top10Max) * 100}%`, opacity: 1 - i * 0.06 }}
+                        style={{ width: `${(c.total / top10Max) * 100}%`, opacity: Math.max(0.35, 1 - i * 0.06) }}
                       />
                     </span>
                   </span>

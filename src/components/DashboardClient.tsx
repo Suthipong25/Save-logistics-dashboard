@@ -243,6 +243,11 @@ export default function DashboardClient({
    * 4. KEYBOARD SHORTCUTS
    * คีย์ลัด Escape สำหรับปิด Drawer หรือเมนูมือถือ
    * ========================================================================== */
+  // แท็บเบราว์เซอร์แสดงหัวข้อของหน้าที่เปิดอยู่
+  useEffect(() => {
+    document.title = `${PAGE_META[page].title} | Save Logistics`;
+  }, [page]);
+
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {

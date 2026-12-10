@@ -248,6 +248,19 @@ export default function JobsTable({
   const [overdueOnly, setOverdueOnly] = useState(initialOverdueOnly);
   // กรองเฉพาะคอลัมน์ Job No (เลขงานหรือเลข Join)
   const [jobNoFilter, setJobNoFilter] = useState("");
+  // เลือกดูตามวันกำหนด: ETD = งาน Export, ETA = งาน Import
+  const [dateMode, setDateMode] = useState<"all" | "etd" | "eta">("all");
+  const dateModeCounts = useMemo(() => {
+    let etd = 0;
+    let eta = 0;
+    for (const j of jobs) {
+      if (j.service === "Transport") continue;
+      const dir = tradeDirection(j);
+      if (dir === "exp") etd++;
+      else if (dir === "imp") eta++;
+    }
+    return { etd, eta };
+  }, [jobs]);
   // การเรียงลำดับข้อมูลในตาราง เลือกจากช่อง "เรียงตาม" (หัวคอลัมน์ใช้กรอง) ค่าเริ่มต้น: ใหม่สุดก่อน
   const [sortBy, setSortBy] = useState<"newest" | "oldest" | "customer_asc" | "etd_asc" | "etd_desc">("newest");
   // หน้าปัจจุบัน
@@ -394,6 +407,12 @@ export default function JobsTable({
       list = list.filter((j) => j.customsStatus === customsFilter);
     }
 
+    // 2.4.1 เลือก ETD (Export) / ETA (Import) — ไม่รวมแถว Transport
+    if (dateMode !== "all") {
+      const want = dateMode === "etd" ? "exp" : "imp";
+      list = list.filter((j) => j.service !== "Transport" && tradeDirection(j) === want);
+    }
+
     // 2.5 กรองเฉพาะงานที่เลยกำหนด ETD
     if (overdueOnly) {
       list = list.filter((j) => {
@@ -478,7 +497,7 @@ export default function JobsTable({
     }
 
     return list;
-  }, [jobs, selectedMonths, serviceFilter, selectedCustomers, statusFilter, customsFilter, overdueOnly, q, jobNoFilter, sortBy]);
+  }, [jobs, selectedMonths, serviceFilter, selectedCustomers, statusFilter, customsFilter, overdueOnly, q, jobNoFilter, sortBy, dateMode]);
 
   // คำนวณจำนวนหน้าทั้งหมด
   const totalPages = Math.max(1, Math.ceil(filteredJobs.length / pageSize));
@@ -799,7 +818,7 @@ export default function JobsTable({
           <span>เฉพาะเกินกำหนด</span>
         </label>
 
-        {(q || jobNoFilter.trim() || serviceFilter !== "all" || statusFilter !== "all" || selectedMonths.length > 0 || overdueOnly || selectedCustomers.length > 0) && (
+        {(q || jobNoFilter.trim() || serviceFilter !== "all" || statusFilter !== "all" || selectedMonths.length > 0 || overdueOnly || selectedCustomers.length > 0 || dateMode !== "all") && (
           <button
             type="button"
             onClick={() => {
@@ -811,6 +830,7 @@ export default function JobsTable({
               setMonthFilter("all");
               setOverdueOnly(false);
               setSelectedCustomers([]);
+              setDateMode("all");
               setPageNum(1);
             }}
             className="inline-flex items-center gap-1 h-9 px-3 rounded-lg border border-[#fed7aa] bg-[#fff7ed] hover:bg-[#ffedd5] text-xs font-semibold text-[#9a3412] cursor-pointer transition-colors"
@@ -929,7 +949,7 @@ export default function JobsTable({
       {/* --------------------------------------------------------------------
        * TABLE VIEW: แสดงข้อมูลชิปเมนท์อย่างละเอียด
        * -------------------------------------------------------------------- */}
-      <div className="overflow-x-auto">
+      <div className="table-scroll">
         <table className="w-full text-left border-collapse min-w-[980px]">
           <thead>
             <tr className="bg-[#f4f2ee] border-b border-[#e7e5e4] text-xs font-bold text-[#1c1917] whitespace-nowrap">
@@ -1015,6 +1035,28 @@ export default function JobsTable({
               <th className="py-3.5 px-3">B/L (MBL / HBL)</th>
               <th className="py-3.5 px-3">Invoice No</th>
               <th className="py-3.5 px-3" aria-sort={sortBy === "etd_asc" ? "ascending" : sortBy === "etd_desc" ? "descending" : "none"}>
+                <div className="flex items-center gap-1">
+                <ColumnFilter
+                  label={dateMode === "etd" ? "ETD (Export)" : dateMode === "eta" ? "ETA (Import)" : "ETD / ETA"}
+                  active={dateMode !== "all"}
+                  onClear={() => {
+                    setDateMode("all");
+                    setPageNum(1);
+                  }}
+                >
+                  <FilterOptions
+                    single
+                    options={[
+                      { key: "etd", label: "ETD — งาน Export", count: dateModeCounts.etd },
+                      { key: "eta", label: "ETA — งาน Import", count: dateModeCounts.eta },
+                    ]}
+                    selected={[dateMode]}
+                    onToggle={(k) => {
+                      setDateMode(dateMode === k ? "all" : (k as "etd" | "eta"));
+                      setPageNum(1);
+                    }}
+                  />
+                </ColumnFilter>
                 <button
                   type="button"
                   onClick={() => {
@@ -1022,13 +1064,14 @@ export default function JobsTable({
                     setPageNum(1);
                   }}
                   title="เรียงตาม Import = ETA, Export = ETD"
+                  aria-label="เรียงตามวันกำหนด ETD/ETA"
                   className={`inline-flex items-center gap-1 cursor-pointer hover:text-[#ea580c] ${
                     sortBy === "etd_asc" || sortBy === "etd_desc" ? "text-[#ea580c]" : ""
                   }`}
                 >
-                  ETD / ETA
                   <span aria-hidden="true">{sortBy === "etd_asc" ? "▲" : sortBy === "etd_desc" ? "▼" : "↕"}</span>
                 </button>
+                </div>
               </th>
               <th className="py-3.5 px-3">สายเรือ / ตู้ / เส้นทาง</th>
               <th className="py-3.5 px-3">CS</th>

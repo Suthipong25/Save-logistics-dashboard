@@ -27,7 +27,7 @@ import {
 import { parseUploadedExcelBuffer, stripModeSuffix } from "@/lib/excel-parser";
 import { verifyWriteRequest } from "@/lib/auth";
 import { tripStage } from "@/lib/dashboard-helpers";
-import { buildJobMatchIndex, matchShipmentJob } from "@/lib/job-match";
+import { TEMPORARY_JOB_NOTE, buildJobMatchIndex, isTemporaryJob, matchShipmentJob } from "@/lib/job-match";
 import { parseFinanceReport, diffFinance, saveFinance, isFinanceRecord } from "@/lib/finance-report";
 import { FinanceRecord, JobRecord, TransportRecord } from "@/types/dashboard";
 import {
@@ -470,7 +470,10 @@ export async function POST(req: NextRequest) {
               : String(r.eta || r.submitDate || r.etd || "");
 
             const isPastOrOld = false;
-            const isBlankDummy = !exists && !r.containerType && !r.grossWeight && !r.bl && !r.commodity;
+            // เลข SH ชั่วคราว (ยังไม่ระบุประเภทงาน) ไม่นำเข้าเป็นงานใหม่
+            const isTemporary = !exists && isTemporaryJob(r);
+            const isBlankDummy =
+              isTemporary || (!exists && !r.containerType && !r.grossWeight && !r.bl && !r.commodity);
             const isGenuineNew = !exists && !isPastOrOld && !isBlankDummy;
 
             const isActionable =
@@ -498,6 +501,7 @@ export async function POST(req: NextRequest) {
               ...(isAmbiguous
                 ? { validationNote: `⚠️ ข้ามการอัปเดต: ${match.reason} — กรุณาแก้ในทะเบียนชิปเมนท์เอง` }
                 : {}),
+              ...(isTemporary ? { validationNote: TEMPORARY_JOB_NOTE, isTemporary: true } : {}),
               isPastOrOld,
               isBlankDummy,
               isGenuineNew,

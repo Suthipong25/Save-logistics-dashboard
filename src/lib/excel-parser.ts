@@ -21,6 +21,7 @@
  */
 import * as XLSX from "xlsx";
 import { JobRecord } from "@/types/dashboard";
+import { classifyJob, isStageAdvance } from "@/lib/dashboard-helpers";
 
 const thaiDecoder = new TextDecoder("windows-874");
 
@@ -229,6 +230,7 @@ function checkJobDiff(
     declarationNo?: string | null;
     customsStatus?: string | null;
     status?: string | null;
+    statusDetail?: string | null;
     hasExplicitStatus?: boolean;
     csName?: string | null;
     customer?: string | null;
@@ -301,10 +303,19 @@ function checkJobDiff(
   const isCustomsChanged = customsDiffs.length > 0;
 
   const statusDiffs: string[] = [];
-  if (incoming.hasExplicitStatus && incoming.status && incoming.status !== matchJob.status) {
-    statusDiffs.push(`สถานะงาน: ${matchJob.status || "-"} ➔ ${incoming.status}`);
-  } else if (incoming.customsStatus === "0409" && matchJob.status !== "Completed") {
-    statusDiffs.push(`สถานะงาน: ${matchJob.status || "-"} ➔ Completed (0409)`);
+  // เทียบระดับสถานะย่อย (Booking/Control/Waiting/Complete) และยอมเฉพาะการเดินหน้า
+  const exStage = classifyJob(matchJob);
+  if (incoming.hasExplicitStatus && incoming.status) {
+    const incStage = classifyJob({
+      status: incoming.status,
+      statusDetail: incoming.statusDetail || "",
+      statusRaw: "",
+    } as JobRecord);
+    if (isStageAdvance(exStage, incStage)) {
+      statusDiffs.push(`สถานะงาน: ${matchJob.statusDetail || matchJob.status || "-"} ➔ ${incoming.statusDetail || incoming.status}`);
+    }
+  } else if (incoming.customsStatus === "0409" && isStageAdvance(exStage, "Completed")) {
+    statusDiffs.push(`สถานะงาน: ${matchJob.statusDetail || matchJob.status || "-"} ➔ Job Complete (0409)`);
   }
   const isStatusChanged = statusDiffs.length > 0;
 
@@ -889,7 +900,8 @@ function parseSheetRows(
     // แปลงสถานะจากคอลัมน์ STATUS JOB และรหัสใบขน (0109-0409) ให้ตรงกับมาตรฐาน Dashboard
     // hasExplicitStatus = true เมื่อไฟล์มีคอลัมน์ STATUS JOB จริง (เพื่อให้ StagingUploadView ยอมอัปเดตสถานะทับได้)
     const stLower = stRaw.toLowerCase();
-    const hasExplicitStatus = Boolean(stRaw);
+    // นับเป็นสถานะที่ระบุชัดเฉพาะข้อความที่รู้จัก — ข้อความอื่นไม่ทับสถานะเดิมเป็น Job Control
+    const hasExplicitStatus = /complete|เสร็จ|cancel|ยกเลิก|wait|รอ|booking|request|control/.test(stLower);
     let parsedStatus = "In Progress";
     let parsedStatusDetail = "Job Control";
     if (customsSt === "0409" || stLower.includes("complete") || stLower.includes("เสร็จ")) {
@@ -902,9 +914,9 @@ function parseSheetRows(
     } else if (stLower.includes("wait") || stLower.includes("รอ")) {
       parsedStatus = "In Progress";
       parsedStatusDetail = "Job Waiting";
-    } else if (stLower.includes("booking")) {
+    } else if (stLower.includes("booking") || stLower.includes("request")) {
       parsedStatus = "Booking";
-      parsedStatusDetail = "Job Booking";
+      parsedStatusDetail = "Job Booking Request";
     }
 
     let gwVal: number | null = null;
@@ -925,11 +937,15 @@ function parseSheetRows(
     const rawHbl = cleanText(val(idxHbl));
     const blKey = stripModeSuffix(rawMbl || rawHbl);
 
+    // งาน SH ห้ามรวมเข้าแถวที่ใช้เลข Freight (SI/SE/AI/AE + 8 หลัก)
+    const isShipping = /^SH/.test(effectiveKey);
+    const keep = (j: JobRecord | undefined) =>
+      j && !(isShipping && /^(SI|SE|AI|AE)\d{8}$/.test((j.jobNo || "").trim().toUpperCase())) ? j : undefined;
     const match =
-      idx.byNo.get(effectiveKey) ||
-      idx.byJoin.get(effectiveKey) ||
-      (joinNo ? idx.byNo.get(joinNo) || idx.byJoin.get(joinNo) : undefined) ||
-      (blKey && blKey.length >= 6 ? idx.byBl.get(blKey) : undefined);
+      keep(idx.byNo.get(effectiveKey)) ||
+      keep(idx.byJoin.get(effectiveKey)) ||
+      (joinNo ? keep(idx.byNo.get(joinNo)) || keep(idx.byJoin.get(joinNo)) : undefined) ||
+      (blKey && blKey.length >= 6 ? keep(idx.byBl.get(blKey)) : undefined);
     const actionType = match ? "update" : "new";
     const { isChanged, isDateChanged, isCustomsChanged, isStatusChanged, diffStr, exEtd, exEta, note } = checkJobDiff(
       {
@@ -941,6 +957,7 @@ function parseSheetRows(
         containerType: val(idxCntr),
         customsStatus: customsSt,
         status: parsedStatus,
+        statusDetail: parsedStatusDetail,
         hasExplicitStatus,
         csName: val(idxCs),
         customer,

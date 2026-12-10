@@ -415,12 +415,14 @@ export function StagingUploadView({
             ? r.etd || r.submitDate || r.eta || ""
             : r.eta || r.submitDate || r.etd || "";
           const isPastOrOld = false;
+          const isTemporary = !existsInMaster && Boolean(r.isTemporary);
           const isBlankDummy =
-            !existsInMaster &&
+            isTemporary ||
+            (!existsInMaster &&
             !r.containerType &&
             !r.grossWeight &&
             !r.bl &&
-            !r.commodity;
+            !r.commodity);
           const isGenuineNew = !existsInMaster && !isPastOrOld && !isBlankDummy;
 
           const normDate = (d?: string | null) =>
@@ -601,6 +603,9 @@ export function StagingUploadView({
                 0,
                 7
               )}) — ปลดเลือกอัตโนมัติเพื่อป้องกันยอดเดือนเก่าบวม`;
+            } else if (isTemporary) {
+              vStatus = "warning";
+              note = r.validationNote || "เลขชั่วคราว — ปลดเลือกอัตโนมัติ";
             } else if (isBlankDummy) {
               vStatus = "warning";
               note = `งานว่างเปล่า (ไม่มีตู้/สินค้า/BL) — ปลดเลือกอัตโนมัติ`;

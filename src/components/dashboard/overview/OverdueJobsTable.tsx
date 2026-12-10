@@ -9,6 +9,7 @@ import {
   fmtMonth,
   serviceMeta,
   daysOpen,
+  jobDeadline,
   parseUpdateStatus,
 } from "@/lib/dashboard-helpers";
 
@@ -41,7 +42,7 @@ export function OverdueJobsTable({
               รายการงานที่ต้องเร่งติดตาม
             </h2>
             <span className="text-xs px-2.5 py-0.5 rounded-full font-mono font-bold bg-rose-50 text-rose-700 border border-rose-200">
-              {stats.exceptions.length} งาน
+              {fmtNum(stats.exceptions.length)} งาน
             </span>
           </div>
           <p className="text-xs text-slate-500 mt-1">
@@ -51,7 +52,7 @@ export function OverdueJobsTable({
                 รอบเดือน {fmtMonth(monthFilter)} ปิดงานครบ 100% แล้ว · แสดงงานค้างทั้งปีที่เลือก ({stats.allOverdueCount} งาน)
               </span>
             ) : (
-              `รายการงานสถานะ Booking, Control และ Waiting ที่ผ่านกำหนด ETA/ETD แล้ว (${stats.overdue} งาน)`
+              `งานสถานะ Booking, Control, Waiting ที่เลยกำหนดแล้ว · Export ดู ETD, Import ดู ETA (${fmtNum(stats.exceptions.length)} งาน)`
             )}
           </p>
         </div>
@@ -75,9 +76,9 @@ export function OverdueJobsTable({
         </div>
       </div>
 
-      <div className="overflow-x-auto">
+      <div className="overflow-auto max-h-[560px]">
         <table className="w-full text-left border-collapse">
-          <thead>
+          <thead className="sticky top-0 z-10">
             <tr className="bg-[#f8f7f5] border-b border-[#e7e5e4] text-[11.5px] font-semibold uppercase tracking-wider text-[#44403c] whitespace-nowrap">
               <th className="py-3 px-4">Job No</th>
               <th className="py-3 px-3">บริการ</th>
@@ -105,17 +106,13 @@ export function OverdueJobsTable({
             ) : (
               stats.exceptions.map((j) => {
                 const sm = serviceMeta(j.service);
-                const isExport =
-                  j.service.includes("Export") ||
-                  j.jobNo.startsWith("SE") ||
-                  j.jobNo.startsWith("AE");
-                const displayDate = !isExport && j.eta ? j.eta : j.etd;
-                const dateLabel = !isExport && j.eta ? "ETA" : "ETD";
+                // เดียวกับ daysOpen: Export = ETD, Import = ETA (ไม่มีจึงใช้วันเปิดงาน)
+                const { date: displayDate, label: dateLabel } = jobDeadline(j);
                 const age = daysOpen(j);
 
                 return (
                   <tr
-                    key={j.jobNo}
+                    key={j.id || j.jobNo}
                     tabIndex={0}
                     role="button"
                     aria-label={`เปิดดูรายละเอียดงาน ${j.jobNo}`}
