@@ -217,7 +217,7 @@ export default function MonthlyMoneyChart({ finance, jobs, year, month, onSelect
             <div className="min-w-[1000px]">
               {/* 1. กราฟแท่งจำนวนงานรายเดือน */}
               {showJobs && (
-                <div className="flex items-start pb-3 mb-3 border-b border-[#f5f5f4]">
+                <div className="flex items-start">
                   <Axis title="งาน" ticks={jobTicks} y={yJobs} height={JOBS_HEIGHT} tone="jobs" />
                   <div className="relative flex-1" style={{ height: JOBS_HEIGHT }}>
                     <div className="absolute inset-0" aria-hidden="true">
@@ -282,6 +282,7 @@ export default function MonthlyMoneyChart({ finance, jobs, year, month, onSelect
                   </div>
                 </div>
               )}
+              {showJobs && <MonthAxis month={month} className="mt-1 pb-3 mb-3 border-b border-[#f5f5f4]" />}
 
               {/* 2. กราฟแท่งคู่ Revenue vs Cost */}
               <div className="flex items-start">
@@ -349,6 +350,7 @@ export default function MonthlyMoneyChart({ finance, jobs, year, month, onSelect
                   </div>
                 </div>
               </div>
+              <MonthAxis month={month} className="mt-1" />
 
               {/* 3. กราฟเส้น Profit แยกออกจากแท่ง + แถบสรุป 12 เดือน */}
               <div className="mt-3 pt-3 border-t border-[#f5f5f4] flex items-start">
@@ -497,6 +499,28 @@ function Axis({ title, ticks, y, height, tone = "neutral" }: AxisProps) {
           {axisLabel(t)}
         </span>
       ))}
+    </div>
+  );
+}
+
+function MonthAxis({ month, className = "" }: { month: number | null; className?: string }) {
+  return (
+    <div className={`flex ${className}`} aria-hidden="true">
+      <div className="w-16 shrink-0" />
+      <div className="grid grid-cols-12 flex-1">
+        {MONTHS.map((name, i) => (
+          <span
+            key={name}
+            className={`text-center text-[11px] ${
+              month === i
+                ? "text-[#ea580c] font-bold"
+                : `font-semibold text-[#57534e] ${month !== null ? "opacity-40" : ""}`
+            }`}
+          >
+            {name}
+          </span>
+        ))}
+      </div>
     </div>
   );
 }

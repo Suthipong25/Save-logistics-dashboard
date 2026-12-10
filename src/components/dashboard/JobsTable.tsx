@@ -56,6 +56,29 @@ const PREFIX_ORDER: Record<string, number> = {
 /**
  * แยกองค์ประกอบรหัสงาน เช่น "SHAI26010001" -> { prefixRank: 1, prefix: "SHAI", year: 26, month: 1, seq: 1 }
  */
+/**
+ * วันที่หลักของงานสำหรับ sort คอลัมน์ ETD / ETA
+ * - Import (Job No ...AI / ...SI หรือบริการ Import) → ใช้ ETA
+ * - Export (Job No ...AE / ...SE หรือบริการ Export) → ใช้ ETD
+ * - อื่น ๆ → ETD ถ้ามี ไม่งั้น ETA
+ */
+function tradeDirection(j: { jobNo?: string | null; service?: string | null }): "imp" | "exp" | null {
+  const prefix = String(j.jobNo || "").trim().toUpperCase().match(/^([A-Z]+)\d/)?.[1] || "";
+  if (/(AI|SI)$/.test(prefix)) return "imp";
+  if (/(AE|SE)$/.test(prefix)) return "exp";
+  const svc = String(j.service || "").toUpperCase();
+  if (svc.includes("IMP")) return "imp";
+  if (svc.includes("EXP")) return "exp";
+  return null;
+}
+
+function keyDate(j: { jobNo?: string | null; service?: string | null; etd?: string | null; eta?: string | null }): string {
+  const dir = tradeDirection(j);
+  if (dir === "imp") return j.eta || "";
+  if (dir === "exp") return j.etd || "";
+  return j.etd || j.eta || "";
+}
+
 function parseJobNo(jobNo: string | undefined) {
   const raw = String(jobNo || "").trim().toUpperCase();
   const m = raw.match(/^([A-Z]+)(\d{2})(\d{2})(\d+)$/);
@@ -433,8 +456,8 @@ export default function JobsTable({
     } else if (sortBy === "etd_asc" || sortBy === "etd_desc") {
       const etdDir = sortBy === "etd_asc" ? 1 : -1;
       list.sort((a, b) => {
-        const da = a.etd || a.eta || "";
-        const db = b.etd || b.eta || "";
+        const da = keyDate(a);
+        const db = keyDate(b);
         if (!da && !db) return 0;
         if (!da) return 1;
         if (!db) return -1;
@@ -813,8 +836,8 @@ export default function JobsTable({
               <option value="newest">ใหม่สุดก่อน (Job No)</option>
               <option value="oldest">เก่าสุดก่อน (Job No)</option>
               <option value="customer_asc">ชื่อลูกค้า (A-Z / ก-ฮ)</option>
-              <option value="etd_asc">ETD ใกล้สุดก่อน</option>
-              <option value="etd_desc">ETD ล่าสุดก่อน</option>
+              <option value="etd_asc">ETD/ETA เก่าสุดก่อน (Imp=ETA, Exp=ETD)</option>
+              <option value="etd_desc">ETD/ETA ล่าสุดก่อน (Imp=ETA, Exp=ETD)</option>
             </select>
           </label>
           <span className="text-xs font-medium text-[#44403c]">
@@ -991,7 +1014,22 @@ export default function JobsTable({
               </th>
               <th className="py-3.5 px-3">B/L (MBL / HBL)</th>
               <th className="py-3.5 px-3">Invoice No</th>
-              <th className="py-3.5 px-3">ETD / ETA</th>
+              <th className="py-3.5 px-3" aria-sort={sortBy === "etd_asc" ? "ascending" : sortBy === "etd_desc" ? "descending" : "none"}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSortBy(sortBy === "etd_desc" ? "etd_asc" : "etd_desc");
+                    setPageNum(1);
+                  }}
+                  title="เรียงตาม Import = ETA, Export = ETD"
+                  className={`inline-flex items-center gap-1 cursor-pointer hover:text-[#ea580c] ${
+                    sortBy === "etd_asc" || sortBy === "etd_desc" ? "text-[#ea580c]" : ""
+                  }`}
+                >
+                  ETD / ETA
+                  <span aria-hidden="true">{sortBy === "etd_asc" ? "▲" : sortBy === "etd_desc" ? "▼" : "↕"}</span>
+                </button>
+              </th>
               <th className="py-3.5 px-3">สายเรือ / ตู้ / เส้นทาง</th>
               <th className="py-3.5 px-3">CS</th>
               <th className="py-3.5 px-3 min-w-[200px]">อัปเดตล่าสุด</th>
@@ -1119,9 +1157,9 @@ export default function JobsTable({
 
                     {/* ETD & ETA */}
                     <td className="py-3 px-3 num text-[#1c1917] whitespace-nowrap">
-                      <div>ETD: {fmtDate(j.etd)}</div>
+                      <div className={tradeDirection(j) === "exp" ? "font-bold" : ""}>ETD: {fmtDate(j.etd)}</div>
                       {j.eta && (
-                        <div className="text-[11px] text-[#5288b6] font-mono">
+                        <div className={`text-[11px] text-[#5288b6] font-mono ${tradeDirection(j) === "imp" ? "font-bold" : ""}`}>
                           ETA: {fmtDate(j.eta)}
                         </div>
                       )}

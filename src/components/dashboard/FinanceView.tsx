@@ -2,8 +2,8 @@
 
 import React, { useMemo, useState } from "react";
 import { FinanceRecord, JobRecord } from "@/types/dashboard";
-import { fmtNum, fmtMonth, SERVICES } from "@/lib/dashboard-helpers";
-import { Search, TrendingUp, TrendingDown } from "lucide-react";
+import { fmtNum, fmtMonth, MONTHS, SERVICES } from "@/lib/dashboard-helpers";
+import { Search, TrendingUp, TrendingDown, Calendar } from "lucide-react";
 
 interface FinanceViewProps {
   jobs: JobRecord[];
@@ -23,6 +23,7 @@ interface FinanceRow {
 }
 
 const PAGE_SIZE = 50;
+type SortKey = "revenue" | "cost" | "netProfit";
 const hasAmount = (r: { revenue: number; cost: number }) => r.revenue !== 0 || r.cost !== 0;
 
 /** ใช้เมื่อเลขงานไม่พบในทะเบียนงาน (TE/TI ระบุประเภทจากเลขงานไม่ได้) */
@@ -40,6 +41,7 @@ export default function FinanceView({ jobs, finance, onSelectJobNo }: FinanceVie
   const [year, setYear] = useState<number | "all" | null>(null);
   const [month, setMonth] = useState<number | null>(null);
   const [page, setPage] = useState(0);
+  const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 } | null>(null);
 
   const years = useMemo(
     () =>
@@ -76,26 +78,45 @@ export default function FinanceView({ jobs, finance, onSelectJobNo }: FinanceVie
       .sort((a, b) => b.month.localeCompare(a.month) || b.jobNo.localeCompare(a.jobNo));
   }, [finance, jobs, activeYear, month]);
 
-  const serviceFiltered = useMemo(() => {
+  const searched = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return rows.filter((r) => {
-      if (serviceFilter !== "all" && r.service !== serviceFilter) return false;
-      if (q) {
-        return (
-          r.jobNo.toLowerCase().includes(q) ||
-          r.customer.toLowerCase().includes(q) ||
-          r.service.toLowerCase().includes(q)
-        );
-      }
-      return true;
-    });
-  }, [rows, query, serviceFilter]);
+    if (!q) return rows;
+    return rows.filter(
+      (r) =>
+        r.jobNo.toLowerCase().includes(q) ||
+        r.customer.toLowerCase().includes(q) ||
+        r.service.toLowerCase().includes(q)
+    );
+  }, [rows, query]);
+
+  const serviceFiltered = useMemo(
+    () => (serviceFilter === "all" ? searched : searched.filter((r) => r.service === serviceFilter)),
+    [searched, serviceFilter]
+  );
+
+  const serviceCounts = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const r of searched) m.set(r.service, (m.get(r.service) || 0) + 1);
+    return m;
+  }, [searched]);
 
   const filtered = useMemo(() => {
     if (profitFilter === "profit") return serviceFiltered.filter((r) => hasAmount(r) && r.netProfit >= 0);
     if (profitFilter === "loss") return serviceFiltered.filter((r) => r.netProfit < 0);
     return serviceFiltered;
   }, [serviceFiltered, profitFilter]);
+
+  const sorted = useMemo(() => {
+    if (!sort) return filtered;
+    const { key, dir } = sort;
+    return [...filtered].sort((a, b) => (a[key] - b[key]) * dir || b.jobNo.localeCompare(a.jobNo));
+  }, [filtered, sort]);
+
+  /** คลิกหัวคอลัมน์: มาก→น้อย, น้อย→มาก, ยกเลิก */
+  const toggleSort = (key: SortKey) => {
+    setSort((cur) => (cur?.key !== key ? { key, dir: -1 } : cur.dir === -1 ? { key, dir: 1 } : null));
+    setPage(0);
+  };
 
   const counts = useMemo(() => {
     const profit = serviceFiltered.filter((r) => hasAmount(r) && r.netProfit >= 0).length;
@@ -124,7 +145,7 @@ export default function FinanceView({ jobs, finance, onSelectJobNo }: FinanceVie
 
   const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const safePage = Math.min(page, pageCount - 1);
-  const pageRows = filtered.slice(safePage * PAGE_SIZE, (safePage + 1) * PAGE_SIZE);
+  const pageRows = sorted.slice(safePage * PAGE_SIZE, (safePage + 1) * PAGE_SIZE);
 
   const selectMonth = (m: number | null) => {
     setMonth(m);
@@ -185,6 +206,32 @@ export default function FinanceView({ jobs, finance, onSelectJobNo }: FinanceVie
             >
               ดูทั้งปี
             </button>
+          )}
+          {activeYear !== "all" && (
+            <div className="flex flex-wrap items-center gap-2 rounded-xl border border-[#e7e5e4] bg-white px-3 py-2">
+              <span className="flex items-center gap-1.5 text-xs font-semibold text-[#44403c]">
+                <Calendar className="w-4 h-4 text-[#ea580c]" aria-hidden="true" />
+                รอบเดือนปฏิบัติการ:
+              </span>
+              <div className="flex flex-wrap items-center gap-1" role="group" aria-label="เลือกเดือน">
+                {[null, ...MONTHS.map((_, i) => i)].map((m) => {
+                  const active = month === m;
+                  return (
+                    <button
+                      key={m ?? "all"}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => selectMonth(m)}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold num cursor-pointer transition-[background-color,color] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ea580c] ${
+                        active ? "bg-[#1c1917] text-white shadow-xs" : "bg-[#f5f5f4] text-[#44403c] hover:bg-[#e7e5e4]"
+                      }`}
+                    >
+                      {m === null ? "ทุกเดือน" : `${MONTHS[m]} ${String(activeYear).slice(2)}`}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
           )}
         </div>
       )}
@@ -329,6 +376,38 @@ export default function FinanceView({ jobs, finance, onSelectJobNo }: FinanceVie
             />
           </div>
 
+          <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="กรองตามประเภทงาน">
+            {[
+              ...SERVICES.map((s) => ({ key: s.key as string, label: s.code, color: s.color, count: serviceCounts.get(s.key) || 0 })),
+              ...(serviceCounts.get("ไม่ระบุประเภท")
+                ? [{ key: "ไม่ระบุประเภท", label: "ไม่ระบุ", color: "#78716c", count: serviceCounts.get("ไม่ระบุประเภท") || 0 }]
+                : []),
+              { key: "all", label: "งานชิปเมนต์รวม", color: "#a8a29e", count: searched.length },
+            ].map((c) => {
+              const active = serviceFilter === c.key;
+              return (
+                <button
+                  key={c.key}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => {
+                    setServiceFilter(active && c.key !== "all" ? "all" : c.key);
+                    setPage(0);
+                  }}
+                  className={`inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg border text-xs font-semibold cursor-pointer transition-[background-color,border-color,color] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ea580c] ${
+                    active
+                      ? "bg-[#1c1917] border-[#1c1917] text-white"
+                      : "bg-white border-[#d6d3d1] text-[#44403c] hover:bg-[#f8f7f5]"
+                  }`}
+                >
+                  <span className="w-2 h-2 rounded-full" style={{ backgroundColor: c.color }} aria-hidden="true" />
+                  {c.label}:
+                  <span className={`num ${active ? "text-white" : "text-[#9a3412]"}`}>{fmtNum(c.count)}</span>
+                </button>
+              );
+            })}
+          </div>
+
           <div className="inline-flex rounded-lg border border-[#d6d3d1] overflow-hidden text-xs font-semibold">
             {[
               { k: "all", label: `ทั้งหมด (${counts.all})` },
@@ -360,9 +439,30 @@ export default function FinanceView({ jobs, finance, onSelectJobNo }: FinanceVie
               <tr className="bg-[#f8f7f5] border-b border-[#e7e5e4] text-xs font-semibold text-[#44403c]">
                 <th className="py-3 px-4">เลขงาน</th>
                 <th className="py-3 px-4">ลูกค้า / ประเภทงาน</th>
-                <th className="py-3 px-4 text-right">รายรับ (฿)</th>
-                <th className="py-3 px-4 text-right">ต้นทุน (฿)</th>
-                <th className="py-3 px-4 text-right">กำไรสุทธิ (฿)</th>
+                {([
+                  ["revenue", "รายรับ (฿)"],
+                  ["cost", "ต้นทุน (฿)"],
+                  ["netProfit", "กำไรสุทธิ (฿)"],
+                ] as const).map(([key, label]) => {
+                  const dir = sort?.key === key ? sort.dir : 0;
+                  return (
+                    <th
+                      key={key}
+                      className="py-3 px-4 text-right"
+                      aria-sort={dir === -1 ? "descending" : dir === 1 ? "ascending" : "none"}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => toggleSort(key)}
+                        title="คลิกเพื่อเรียง: มาก→น้อย / น้อย→มาก / ยกเลิก"
+                        className={`inline-flex items-center gap-1 cursor-pointer hover:text-[#ea580c] ${dir ? "text-[#ea580c]" : ""}`}
+                      >
+                        {label}
+                        <span aria-hidden="true">{dir === -1 ? "▼" : dir === 1 ? "▲" : "↕"}</span>
+                      </button>
+                    </th>
+                  );
+                })}
                 <th className="py-3 px-4 text-center">สถานะ</th>
               </tr>
             </thead>
