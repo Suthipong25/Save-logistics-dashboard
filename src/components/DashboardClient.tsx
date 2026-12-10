@@ -145,7 +145,7 @@ export default function DashboardClient({
   initialAdvances,
   initialQualityAlerts,
   initialSnapshots,
-  finance = [],
+  finance: initialFinance = [],
   initialFreight,
   initialDbError = false,
   initialDataWarning = null,
@@ -162,10 +162,15 @@ export default function DashboardClient({
   // ข้อมูลงาน ชิปเมนท์ เที่ยวรถ และเงินทดรองจ่าย
   const [jobs, setJobs] = useState<JobRecord[]>(initialJobs);
   const [transport, setTransport] = useState<TransportRecord[]>(initialTransport);
+  const [finance, setFinance] = useState<FinanceRecord[]>(initialFinance);
   const [advances, setAdvances] = useState<AdvanceRecord[]>(initialAdvances);
   const [freight, setFreight] = useState<FreightDataset>(
     initialFreight ?? { records: [], generatedAt: "", sources: [] }
   );
+
+  useEffect(() => {
+    setFinance(initialFinance);
+  }, [initialFinance]);
 
   // สถานะแหล่งข้อมูล: ใช้เตือนผู้ใช้เมื่อกำลังดูข้อมูลสำรอง
   const [dbError, setDbError] = useState(initialDbError);
@@ -287,6 +292,7 @@ export default function DashboardClient({
         setDataWarning(data.dataWarning || null);
         if (Array.isArray(data.jobs)) setJobs(data.jobs);
         if (Array.isArray(data.transport)) setTransport(data.transport);
+        if (Array.isArray(data.finance)) setFinance(data.finance);
         if (Array.isArray(data.advances)) setAdvances(data.advances);
         if (data.qualityAlerts) setQualityAlerts(data.qualityAlerts);
         if (Array.isArray(data.snapshots)) setSnapshots(data.snapshots);
@@ -561,6 +567,9 @@ export default function DashboardClient({
                 setTransport(updatedTransport);
                 setPage("transport");
                 showToast(summaryText);
+              }}
+              onApplyFinanceUpload={(updatedFinance) => {
+                setFinance(updatedFinance);
               }}
               onSyncNow={() => handleSyncNow()}
               showToast={showToast}

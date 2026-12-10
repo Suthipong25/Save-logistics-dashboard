@@ -35,7 +35,7 @@ export async function POST() {
     }
 
     // 2. Fetch directly from Postgres (works seamlessly on Vercel Node.js runtime)
-    const { jobs, transport, dbError, dataWarning } = await loadLiveData();
+    const { jobs, transport, finance, dbError, dataWarning } = await loadLiveData();
 
     return NextResponse.json(
       {
@@ -47,6 +47,7 @@ export async function POST() {
         totalTransport: transport.length,
         jobs,
         transport,
+        finance,
         quality: getQuality(),
         qualityAlerts: getQualityAlerts(),
         snapshots: getSnapshots(),

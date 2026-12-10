@@ -3,7 +3,7 @@
 import React, { useState, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import FinanceImportCard, { FinancePreview } from "./staging/FinanceImportCard";
-import { JobRecord, TransportRecord } from "@/types/dashboard";
+import { FinanceRecord, JobRecord, TransportRecord } from "@/types/dashboard";
 import { fmtDate } from "@/lib/dashboard-helpers";
 import {
   buildUpdatedJob,
@@ -44,6 +44,7 @@ interface StagingUploadViewProps {
     newTransportList: TransportRecord[],
     summaryText: string
   ) => void;
+  onApplyFinanceUpload?: (newFinanceList: FinanceRecord[]) => void;
   onSyncNow: () => void;
   showToast: (msg: string) => void;
 }
@@ -53,6 +54,7 @@ export function StagingUploadView({
   transport = [],
   onApplyUpload,
   onApplyTransportUpload,
+  onApplyFinanceUpload,
   onSyncNow,
   showToast,
 }: StagingUploadViewProps) {
@@ -118,6 +120,9 @@ export function StagingUploadView({
       const result = await response.json();
       if (!response.ok || !result.ok) {
         throw new Error(result.error || "ไม่สามารถบันทึกข้อมูลการเงินได้");
+      }
+      if (Array.isArray(result.finance) && onApplyFinanceUpload) {
+        onApplyFinanceUpload(result.finance);
       }
       setFinancePreview(null);
       router.refresh(); // ให้หน้า Revenue / Cost / Profit อ่านข้อมูลใหม่
@@ -305,6 +310,9 @@ export function StagingUploadView({
         setIsProcessing(false);
         const msg =
           data.message || `⚡ ซิงค์อัตโนมัติสำเร็จ ${files.length} ไฟล์!`;
+        if (Array.isArray(data.finance) && onApplyFinanceUpload) {
+          onApplyFinanceUpload(data.finance);
+        }
         if (data.financeSaved) router.refresh();
         if (!data.financeOnly && Array.isArray(data.jobs) && data.jobs.length > 0) {
           onApplyUpload(data.jobs, msg);

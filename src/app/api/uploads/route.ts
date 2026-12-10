@@ -14,7 +14,7 @@
  * ============================================================================
  */
 import { NextRequest, NextResponse } from "next/server";
-import { getJobs, getTransport } from "@/lib/data-store";
+import { getFinance, getJobs, getTransport } from "@/lib/data-store";
 import {
   fetchFinanceFromPostgres,
   fetchJobsFromPostgres,
@@ -52,6 +52,10 @@ async function getCurrentJobs(): Promise<JobRecord[] | null> {
 
 async function getCurrentTransport(): Promise<TransportRecord[] | null> {
   return isDbConfigured() ? fetchTransportFromPostgres() : getTransport();
+}
+
+async function getCurrentFinance(): Promise<FinanceRecord[] | null> {
+  return isDbConfigured() ? fetchFinanceFromPostgres() : getFinance();
 }
 
 /** ข้อมูลล่าสุดหลังบันทึก ถ้าอ่านไม่ได้จะไม่ส่งกลับ (การบันทึกยังถือว่าสำเร็จ) */
@@ -215,9 +219,11 @@ export async function POST(req: NextRequest) {
         }
         const saveError = await persistFinance(records as FinanceRecord[]);
         if (saveError) return saveFailed(saveError);
+        const freshFinance = await getCurrentFinance();
         return NextResponse.json({
           ok: true,
           saved: true,
+          finance: freshFinance ?? undefined,
           message: `บันทึกข้อมูลการเงิน ${records.length} งานลง${savedTo()}เรียบร้อยแล้ว`,
         });
       }
@@ -605,6 +611,9 @@ export async function POST(req: NextRequest) {
         financeRecords.length > 0 && isDbConfigured()
           ? await fetchFinanceFromPostgres()
           : null;
+      if (financeRecords.length > 0 && isDbConfigured() && storedFinance === null) {
+        return NextResponse.json({ ok: false, error: DB_UNAVAILABLE }, { status: 503 });
+      }
       const finance = financeRecords.length
         ? { records: financeRecords, summary: diffFinance(financeRecords, storedFinance ?? undefined) }
         : undefined;
@@ -640,7 +649,10 @@ export async function POST(req: NextRequest) {
           if (financeError) return saveFailed(financeError);
         }
 
-        const fresh = await readAfterSave();
+        const [fresh, freshFinance] = await Promise.all([
+          readAfterSave(),
+          finance ? getCurrentFinance() : Promise.resolve(null),
+        ]);
         const ambiguousCount = allJobRows.filter((r) => r.isAmbiguous).length;
 
         return NextResponse.json({
@@ -654,6 +666,7 @@ export async function POST(req: NextRequest) {
           transportUpdated: actionableTripsToApply.length,
           ...fresh,
           ...(allTransportTrips.length > 0 ? { missingTrips } : {}),
+          finance: freshFinance ?? undefined,
           message: `${unreadWarning ? `⚠️ ${unreadWarning} • ` : ""}บันทึกอัตโนมัติ: อัปเดตงาน ${actionableJobsToApply.length} รายการ และเที่ยวรถ ${actionableTripsToApply.length} เที่ยว ลง${savedTo()}${finance ? ` • ข้อมูลการเงิน ${financeRecords.length} งาน` : ""}${ambiguousCount > 0 ? ` • ข้าม ${ambiguousCount} งานที่เลขซ้ำและระบุแถวไม่ได้` : ""}`,
         });
       }
@@ -661,6 +674,10 @@ export async function POST(req: NextRequest) {
       // Return unified Staging preview
       const hasTransport = allTransportTrips.length > 0;
       const hasJobs = allJobRows.length > 0;
+      const countsText =
+        finance && !hasJobs && !hasTransport
+          ? `ข้อมูลการเงิน ${financeRecords.length} งาน`
+          : `${allJobRows.length} งาน • ${allTransportTrips.length} เที่ยวรถ${finance ? ` • การเงิน ${financeRecords.length} งาน` : ""}`;
 
       return NextResponse.json({
         ok: true,
@@ -676,7 +693,7 @@ export async function POST(req: NextRequest) {
         transportTrips: allTransportTrips,
         ...(allTransportTrips.length > 0 ? { missingTrips } : {}),
         finance,
-        message: `อ่านข้อมูลสำเร็จ ${rawFileList.length - unreadFiles.length} ไฟล์ (${allJobRows.length} งาน • ${allTransportTrips.length} เที่ยวรถ)`,
+        message: `อ่านข้อมูลสำเร็จ ${rawFileList.length - unreadFiles.length} ไฟล์ (${countsText})`,
       });
     }
 
