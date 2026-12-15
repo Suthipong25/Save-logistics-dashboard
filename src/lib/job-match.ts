@@ -65,6 +65,38 @@ export function buildJobMatchIndex(jobs: JobRecord[]): JobMatchIndex {
 
 const isTransportNo = (jobNo: string) => /^(SH)?(TS|SHT)/.test(jobNo);
 
+/** เลขงาน Freight (SI/SE/AI/AE + 8 หลัก) */
+export const FREIGHT_JOB_NO = /^(SI|SE|AI|AE)\d{8}$/;
+
+/**
+ * งานชิปปิ้ง (เลขขึ้นต้น SH) ห้ามไปจับคู่กับแถวที่ใช้เลขงาน Freight (SI/SE/AI/AE) ผ่านเลข Join หรือ B/L
+ * เช่น SHSI26110112 (Join SI26100007) ต้องเป็นงานของตัวเอง ไม่ใช่รวมเข้าแถว SI26100007
+ */
+export function isFreightRowForShipping(incomingJobNo: string | null | undefined, candidate: JobRecord): boolean {
+  return /^SH/.test(normalizeJobNo(incomingJobNo)) && FREIGHT_JOB_NO.test(normalizeJobNo(candidate.jobNo));
+}
+
+export const TEMPORARY_JOB_NOTE = "เลขชั่วคราว (FWD ยังไม่ระบุประเภทงาน) — ข้ามจนกว่าจะได้เลขจริง เช่น SHSI, SHSE";
+
+/**
+ * เลข SH + ตัวเลข 8 หลัก คืองานที่ FWD ยังไม่ระบุประเภท และจะเปลี่ยนเลขเมื่อระบุแล้ว
+ * (เช่น SH26120005 → SHSI26120009) ถ้าไม่มีเลข Join หรือเอกสารใดอ้างอิงเลย ไม่นำเข้าเป็นงานใหม่
+ */
+export function isTemporaryJob(r: {
+  jobNo?: string | null;
+  joinNo?: string | null;
+  bl?: string | null;
+  mbl?: string | null;
+  hbl?: string | null;
+  invoiceNo?: string | null;
+  declarationNo?: string | null;
+}): boolean {
+  return (
+    /^SH\d{8}$/.test(normalizeJobNo(r.jobNo)) &&
+    ![r.joinNo, r.bl, r.mbl, r.hbl, r.invoiceNo, r.declarationNo].some((v) => text(v))
+  );
+}
+
 /**
  * จับคู่แถวจาก "รายงานชิปเมนท์" กับงานเดิม
  * เลือกเฉพาะแถวที่ไม่ใช่ Transport (ยกเว้นเลขงานเป็นเลขขนส่งเอง) แล้วแยกด้วย B/L, invoice, ลูกค้า
@@ -80,7 +112,8 @@ export function matchShipmentJob(index: JobMatchIndex, query: MatchQuery): Match
     [index.byNo, join],
     [index.byJoin, join],
   ] as const) {
-    const found = key ? map.get(key) : undefined;
+    // งาน SH ข้ามแถวที่ใช้เลข Freight
+    const found = key ? map.get(key)?.filter((j) => !isFreightRowForShipping(no, j)) : undefined;
     if (found?.length) {
       candidates = found;
       break;
@@ -89,7 +122,11 @@ export function matchShipmentJob(index: JobMatchIndex, query: MatchQuery): Match
 
   if (!candidates.length) {
     // ไม่พบเลขงาน: ใช้ B/L ได้เฉพาะเมื่อชี้ไปงานเดียว
-    const byBl = new Set(blValues(query).flatMap((bl) => index.byBl.get(bl) || []));
+    const byBl = new Set(
+      blValues(query)
+        .flatMap((bl) => index.byBl.get(bl) || [])
+        .filter((j) => !isFreightRowForShipping(no, j))
+    );
     if (byBl.size === 0) return { status: "none" };
     if (byBl.size > 1) return { status: "ambiguous", reason: "B/L ตรงกับหลายงาน" };
     candidates = Array.from(byBl);

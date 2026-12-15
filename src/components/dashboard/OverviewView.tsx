@@ -13,13 +13,14 @@
  *    - อัตราปิดงานสำเร็จ (Completed Rate)
  *    - งานกำลังดำเนินการ (In Progress / Job Control / Job Waiting)
  *    - งานที่ต้องเร่งติดตาม (Action Required: เลยกำหนด ETD)
- * 3. สัดส่วนงานแยกตามบริการ (ServiceBreakdown) สลับมุมมองแถบสัดส่วนและตาราง Matrix
+ * 3. สัดส่วนงานแยกตามบริการ (ServiceBreakdown) แสดงเป็นตาราง Matrix
  * 4. กราฟแนวโน้มปริมาณงานรายเดือน (Monthly Trend Chart) แบบ SVG โต้ตอบได้
  * 5. ตารางงานค้างที่ต้องเร่งติดตาม (OverdueJobsTable)
  * ============================================================================
  */
 
 import React, { useMemo } from "react";
+import { Calendar } from "lucide-react";
 import { JobRecord, TransportRecord } from "@/types/dashboard";
 import {
   MONTHS,
@@ -29,23 +30,20 @@ import {
   daysOpen,
   isOpen,
   classifyJob,
-  JobStage,
+  withJoinDeadlines,
 } from "@/lib/dashboard-helpers";
-import TrendChart, { SERIES_LIST } from "./TrendChart";
-import { Calendar } from "lucide-react";
+import TrendChart from "./TrendChart";
+import { FREIGHT_ROW_PREFIX, withoutFreightJobs } from "@/lib/freight-parser";
+import { DailyCompleteCard } from "./overview/DailyComplete";
+import { buildDayStats, useCompletedMap } from "./overview/useDailyComplete";
+
+// งาน Freight (AIR/OCEAN) ติดตามในแท็บของตัวเอง ไม่นำมาแสดงในคิวงานค้างของทะเบียนชิปเมนท์
+const isFreightRow = (j: JobRecord) => (j.id || "").startsWith(FREIGHT_ROW_PREFIX);
 import {
   OverviewKpiCards,
   ServiceBreakdown,
   OverdueJobsTable,
 } from "./overview";
-
-/** 4 กราฟแยกตามสถานะงาน (สีเดียวกับ Service Breakdown) */
-const STAGE_CHARTS: { key: JobStage; label: string; color: string }[] = [
-  { key: "Booking", label: "Job Booking Request", color: "#8b5cf6" },
-  { key: "Control", label: "Job Control", color: "#0284c7" },
-  { key: "Waiting", label: "Job Waiting", color: "#ea580c" },
-  { key: "Completed", label: "Job Complete", color: "#0d7a5f" },
-];
 
 export interface OverviewViewProps {
   /** รายการงานทั้งหมดจาก SharePoint / Data Store */
@@ -63,6 +61,8 @@ export interface OverviewViewProps {
   onSelectJobNo: (jobNo: string) => void;
   /** ฟังก์ชันนำทางไปยังตารางงานทั้งหมด (สามารถส่ง overdueOnly = true ได้) */
   onNavigateJobs: (overdueOnly?: boolean) => void;
+  /** ไปหน้าทะเบียนชิปเมนท์ พร้อมกรองเฉพาะงานที่ปิดในวันที่เลือก (YYYY-MM-DD) */
+  onNavigateCompletedDay: (day: string) => void;
 }
 
 export default function OverviewView({
@@ -74,6 +74,7 @@ export default function OverviewView({
   setYear,
   onSelectJobNo,
   onNavigateJobs,
+  onNavigateCompletedDay,
 }: OverviewViewProps) {
   // ปีที่มีข้อมูล (ล่าสุดก่อน) ถ้าเลือกเดือนไว้ ปีต้องตรงกับเดือนนั้น
   const years = useMemo(() => {
@@ -90,9 +91,20 @@ export default function OverviewView({
       : year !== null && years.includes(year)
       ? year
       : years[0] ?? new Date().getFullYear();
+  // การ์ด "ปิดงานวันนี้": นับชุดงานเดียวกับทะเบียนชิปเมนท์ (ไม่รวมงาน Freight) และไม่ขึ้นกับตัวกรองเดือน
+  const shipmentJobs = useMemo(() => withoutFreightJobs(jobs), [jobs]);
+  const { completedMap, today } = useCompletedMap(shipmentJobs);
+  const dayStats = useMemo(() => buildDayStats(shipmentJobs, completedMap), [shipmentJobs, completedMap]);
+
+  /* ==========================================================================
+   * 1. COMPUTED STATISTICS (MEMOIZED)
+   * คำนวณสรุปสถิติ KPI ตามเงื่อนไขเดือนที่เลือก เพื่อให้ Dashboard อัปเดตทันที
+   * ========================================================================== */
+  // งาน SH ที่ไม่มี ETA/ETD ของตัวเอง → ยืมจากงาน Join (เช่น SH… Join SI…)
+  const jobsWithDeadline = useMemo(() => withJoinDeadlines(jobs), [jobs]);
   const yearJobs = useMemo(
-    () => jobs.filter((j) => getJobMonth(j)?.startsWith(`${activeYear}-`)),
-    [jobs, activeYear]
+    () => jobsWithDeadline.filter((j) => getJobMonth(j)?.startsWith(`${activeYear}-`)),
+    [jobsWithDeadline, activeYear]
   );
   const monthOptions = [
     { key: "all", label: "ทุกเดือน" },
@@ -220,9 +232,10 @@ export default function OverviewView({
     const isShowingAllFallback =
       monthFilter !== "all" && monthOverdueJobs.length === 0 && allOverdueJobs.length > 0;
 
+    // แสดงงานค้างทั้งหมด (ไม่ตัด 10 รายการ — ตารางเลื่อนได้)
     const exceptions = isShowingAllFallback
-      ? allOverdueJobs.slice(0, 10)
-      : (monthOverdueJobs.length > 0 ? monthOverdueJobs.slice(0, 10) : allOverdueJobs.slice(0, 10));
+      ? allOverdueJobs
+      : (monthOverdueJobs.length > 0 ? monthOverdueJobs : allOverdueJobs);
 
     const allOverdueCount = allOverdueJobs.length;
     const transportCount = targetJobs.filter((j) => j.service === "Transport").length;
@@ -231,6 +244,25 @@ export default function OverviewView({
     const total = totalWithTransport;
     const completed = byStatus.Completed || 0;
     const open = (byStatus["In Progress"] || 0) + (byStatus.Booking || 0);
+
+    // แยก 3 ส่วนสำหรับ KPI: Shipment (SEA/AIR) · Transport · Freight
+    const jobSegment = (list: JobRecord[]) => ({
+      total: list.length,
+      completed: list.filter((j) => j.status === "Completed").length,
+      open: list.filter((j) => isOpen(j)).length,
+      booking: list.filter((j) => classifyJob(j) === "Booking").length,
+      control: list.filter((j) => classifyJob(j) === "Control").length,
+      waiting: list.filter((j) => classifyJob(j) === "Waiting").length,
+      overdue: list.filter((j) => {
+        const age = daysOpen(j);
+        return isOpen(j) && age !== null && age > 0;
+      }).length as number | null,
+    });
+    const segments = {
+      shipment: jobSegment(targetJobs.filter((j) => j.service !== "Transport" && j.service !== "Freight")),
+      transport: jobSegment(targetJobs.filter((j) => j.service === "Transport")),
+      freight: jobSegment(targetJobs.filter((j) => j.service === "Freight")),
+    };
 
     const bookingCount = matrixTotals.booking;
     const controlCount = matrixTotals.control;
@@ -255,6 +287,7 @@ export default function OverviewView({
       controlCount,
       waitingCount,
       services,
+      segments,
       matrixRows,
       matrixTotals,
       months,
@@ -294,15 +327,18 @@ export default function OverviewView({
     };
   };
 
-  // วันที่อ้างอิงของงาน: ขาออกใช้ ETD, ขาเข้าใช้ ETA
+  // วันที่อ้างอิงของงาน: Export ใช้ ETD, Import ใช้ ETA (ไม่มีค่อย fallback วันอื่น)
   const jobDayKey = (j: JobRecord) => {
     const s = (j.service || "").toLowerCase();
     const jn = (j.jobNo || "").toUpperCase();
     const isExp = s.includes("export") || /^(SH)?(SE|AE)/.test(jn);
     const isImp = s.includes("import") || /^(SH)?(SI|AI)/.test(jn);
-    if (isExp) return j.etd || j.jobDate || "";
-    if (isImp) return j.eta || j.jobDate || j.etd || "";
-    return j.jobDate || j.etd || j.eta || "";
+    const d = isExp
+      ? j.etd || j.eta || j.jobDate
+      : isImp
+        ? j.eta || j.etd || j.jobDate
+        : j.etd || j.eta || j.jobDate;
+    return String(d || "");
   };
 
   const buildMonths = (list: JobRecord[]) =>
@@ -326,7 +362,8 @@ export default function OverviewView({
   const buildDaily = (list: JobRecord[]) => {
     const [year, month] = activeTargetMonth.split("-").map(Number);
     const daysInMonth = new Date(year, month, 0).getDate();
-    const monthJobs = list.filter((j) => getJobMonth(j) === activeTargetMonth);
+    // จับงานทั้งหมดจากวัน ETD/ETA โดยตรง (ไม่อิงเดือนของชีต) — งานที่ ETD/ETA ตกเดือนนี้จะถูกนับครบ
+    const monthJobs = list.filter((j) => jobDayKey(j).startsWith(activeTargetMonth));
     const monthName = THAI_MONTH_SHORT[(month || 11) - 1] || "";
     return Array.from({ length: daysInMonth }, (_, idx) => {
       const day = idx + 1;
@@ -344,22 +381,12 @@ export default function OverviewView({
   const overallChart = useMemo(
     () => ({
       months: buildMonths(yearJobs),
-      daily: buildDaily(yearJobs),
+      daily: buildDaily(jobsWithDeadline),
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [yearJobs, activeTargetMonth]
+    [yearJobs, jobsWithDeadline, activeTargetMonth]
   );
 
-  // ข้อมูล 4 กราฟแยกตามสถานะงาน
-  const stageCharts = useMemo(
-    () =>
-      STAGE_CHARTS.map((s) => {
-        const list = yearJobs.filter((j) => classifyJob(j) === s.key);
-        return { ...s, months: buildMonths(list), daily: buildDaily(list) };
-      }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [yearJobs, activeTargetMonth]
-  );
 
   /* ==========================================================================
    * 2. RENDER UI
@@ -438,7 +465,19 @@ export default function OverviewView({
       </div>
 
       {/* SECTION 2: OPERATIONAL METRIC STRIP (ศูนย์ควบคุมชิปเมนท์ 4 เสาหลัก) */}
-      <OverviewKpiCards stats={stats} onNavigateJobs={onNavigateJobs} />
+      <OverviewKpiCards
+        stats={stats}
+        onNavigateJobs={onNavigateJobs}
+        extra={
+          <DailyCompleteCard
+            stats={dayStats}
+            today={today}
+            selectedDay={null}
+            onSelectDay={(day) => onNavigateCompletedDay(day ?? today)}
+            hint="คลิกตัวเลขเพื่อดูงานในทะเบียนชิปเมนท์"
+          />
+        }
+      />
 
       {/* SECTION 3: SERVICE BREAKDOWN (สัดส่วน 6 บริการหลัก: Bars vs Matrix) */}
       <ServiceBreakdown monthFilter={monthFilter} stats={stats} />
@@ -470,50 +509,6 @@ export default function OverviewView({
             setMonthFilter(m);
           }}
         />
-      </section>
-
-      {/* SECTION 4: 4 กราฟแนวโน้มแยกตามสถานะงาน (Booking / Control / Waiting / Complete) */}
-      <section className="bg-white rounded-xl border border-slate-200/90 p-5 lg:p-6 flex flex-col shadow-xs">
-        <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <h2 className="text-[16px] font-bold text-[#1c1917]">
-              แนวโน้มปริมาณงานตามสถานะ {activeYear}
-            </h2>
-            <p className="text-xs text-slate-500 mt-1">
-              {monthFilter === "all"
-                ? "รายเดือน ม.ค.–ธ.ค. · คลิกแท่งเพื่อดูรายวันของเดือนนั้น"
-                : `รายวัน 1–31 · ${fmtMonth(monthFilter)}`}
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11.5px] text-slate-600">
-            {SERIES_LIST.filter((s) => s.key !== "total").map((s) => (
-              <span key={s.key} className="inline-flex items-center gap-1.5">
-                <span className="w-2 h-2 rounded-full" style={{ backgroundColor: s.color }} />
-                {s.label}
-              </span>
-            ))}
-          </div>
-        </div>
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          {stageCharts.map((s) => (
-            <div key={s.key} className="rounded-lg border border-slate-200 p-4">
-              <TrendChart
-                compact
-                title={s.label}
-                accent={s.color}
-                monthsData={s.months}
-                dailyData={s.daily}
-                activeMonth={monthFilter}
-                year={activeYear}
-                defaultMonth={defaultMonth}
-                onSelectMonth={(m) => {
-                  setYear(activeYear);
-                  setMonthFilter(m);
-                }}
-              />
-            </div>
-          ))}
-        </div>
       </section>
 
       {/* SECTION 5: ACTIONABLE OVERDUE EXCEPTIONS TABLE */}

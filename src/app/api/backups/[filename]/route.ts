@@ -12,17 +12,33 @@ function getBackupsDir(): string {
   return candidates.find((p) => fs.existsSync(p)) || path.join(process.cwd(), "backups", "snapshots");
 }
 
+export const dynamic = "force-dynamic";
+
+const SAFE_BACKUP_FILENAME = /^[A-Za-z0-9._-]+\.xlsx$/;
+
+function safeDecodeParam(value: string): string | null {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return null;
+  }
+}
+
 export async function GET(
   req: NextRequest,
   { params }: { params: { filename: string } }
 ) {
   try {
-    const filename = path.basename(decodeURIComponent(params.filename));
-    if (!filename.endsWith(".xlsx")) {
+    const decoded = safeDecodeParam(params.filename);
+    if (!decoded || !SAFE_BACKUP_FILENAME.test(decoded)) {
       return NextResponse.json({ error: "Invalid filename" }, { status: 400 });
     }
-    const backupsDir = getBackupsDir();
-    const filePath = path.join(backupsDir, filename);
+    const filename = path.basename(decoded);
+    const backupsDir = path.resolve(getBackupsDir());
+    const filePath = path.resolve(backupsDir, filename);
+    if (!filePath.startsWith(backupsDir + path.sep)) {
+      return NextResponse.json({ error: "Invalid filename" }, { status: 400 });
+    }
     if (!fs.existsSync(filePath)) {
       return NextResponse.json({ error: "File not found" }, { status: 404 });
     }
@@ -34,9 +50,11 @@ export async function GET(
         "Content-Type":
           "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         "Content-Disposition": `attachment; filename="${filename}"`,
+        "Cache-Control": "no-store",
       },
     });
-  } catch (err: any) {
-    return NextResponse.json({ error: err.message }, { status: 500 });
+  } catch (err: unknown) {
+    console.error("[BACKUPS] download failed:", err);
+    return NextResponse.json({ error: "ดาวน์โหลดไฟล์สำรองไม่สำเร็จ" }, { status: 500 });
   }
 }

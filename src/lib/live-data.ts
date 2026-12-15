@@ -21,17 +21,25 @@ export interface LiveData {
   dataWarning: string | null;
 }
 
-/** อ่านข้อมูลสำหรับแสดงผล ห้ามใช้ผลจากไฟล์สำรองเป็นฐานในการเขียนฐานข้อมูล */
-export async function loadLiveData(): Promise<LiveData> {
+/**
+ * อ่านข้อมูลสำหรับแสดงผล ห้ามใช้ผลจากไฟล์สำรองเป็นฐานในการเขียนฐานข้อมูล
+ * transport: false = ไม่อ่านเที่ยวรถ (หน้าเว็บดึงทีหลังผ่าน /api/dashboard?include=transport) — ได้ transport เป็น []
+ */
+export async function loadLiveData(opts: { transport?: boolean } = {}): Promise<LiveData> {
+  const withTransport = opts.transport !== false;
   const [pgJobs, pgTransport, pgFinance, pgFreight] = await Promise.all([
     fetchJobsFromPostgres(),
-    fetchTransportFromPostgres(),
+    withTransport ? fetchTransportFromPostgres() : Promise.resolve([] as TransportRecord[]),
     fetchFinanceFromPostgres(),
     fetchFreightFromPostgres(),
   ]);
 
   const jobs = pgJobs && pgJobs.length > 0 ? pgJobs : getJobs();
-  const transport = pgTransport && pgTransport.length > 0 ? pgTransport : getTransport();
+  const transport = !withTransport
+    ? []
+    : pgTransport && pgTransport.length > 0
+      ? pgTransport
+      : getTransport();
   const finance = pgFinance && pgFinance.length > 0 ? pgFinance : getFinance();
   const freight = pgFreight && pgFreight.records.length > 0 ? pgFreight : getFreight();
 
@@ -41,7 +49,7 @@ export async function loadLiveData(): Promise<LiveData> {
     dbError = pgJobs === null || pgTransport === null || pgFinance === null;
     const fallback = [
       !pgJobs?.length && "ทะเบียนงาน",
-      !pgTransport?.length && "ตารางเดินรถ",
+      withTransport && !pgTransport?.length && "ตารางเดินรถ",
     ].filter(Boolean);
     if (fallback.length > 0) {
       dataWarning = `${
@@ -51,4 +59,11 @@ export async function loadLiveData(): Promise<LiveData> {
   }
 
   return { jobs, transport, finance, freight, dbError, dataWarning };
+}
+
+/** อ่านเฉพาะเที่ยวรถ (ใช้กับ /api/dashboard?include=transport) — null = ตั้งค่าฐานข้อมูลไว้แต่อ่านไม่ได้ */
+export async function loadLiveTransport(): Promise<TransportRecord[] | null> {
+  const pg = await fetchTransportFromPostgres();
+  if (pg === null && isDbConfigured()) return null;
+  return pg && pg.length > 0 ? pg : getTransport();
 }

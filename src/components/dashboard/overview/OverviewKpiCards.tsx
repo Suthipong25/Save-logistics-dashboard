@@ -4,8 +4,53 @@ import React from "react";
 import { CheckCircle2 } from "lucide-react";
 import { fmtNum, pct } from "@/lib/dashboard-helpers";
 
+export interface SegmentStats {
+  total: number;
+  completed: number;
+  open: number;
+  booking: number;
+  control: number;
+  waiting: number;
+  overdue: number | null;
+}
+
+const SEGMENTS = [
+  { key: "shipment", label: "Shipment", color: "#9a3412" },
+  { key: "transport", label: "Transport", color: "#d97706" },
+  { key: "freight", label: "Freight", color: "#c07d53" },
+] as const;
+
+export type SegmentKey = (typeof SEGMENTS)[number]["key"];
+
+/** แถวแยก 3 ส่วน (Shipment / Transport / Freight) ใต้ตัวเลขหลักของแต่ละกล่อง */
+function SegmentRows({
+  segments,
+  render,
+  only,
+}: {
+  segments: Partial<Record<SegmentKey, SegmentStats>>;
+  render: (s: SegmentStats) => React.ReactNode;
+  only?: readonly SegmentKey[];
+}) {
+  const list = SEGMENTS.filter((seg) => segments[seg.key] && (!only || only.includes(seg.key)));
+  return (
+    <ul className="mt-3 space-y-1">
+      {list.map((seg) => (
+        <li key={seg.key} className="flex items-center justify-between gap-2 text-xs">
+          <span className="flex items-center gap-1.5 text-slate-600">
+            <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: seg.color }} />
+            {seg.label}
+          </span>
+          <span className="num font-semibold text-slate-900">{render(segments[seg.key] as SegmentStats)}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 interface OverviewKpiCardsProps {
   stats: {
+    segments: Partial<Record<SegmentKey, SegmentStats>>;
     total: number;
     shipmentCount: number;
     transportCount: number;
@@ -24,36 +69,38 @@ interface OverviewKpiCardsProps {
     }>;
   };
   onNavigateJobs: (overdueOnly?: boolean) => void;
+  /** แสดงแถวแยกเฉพาะบางส่วน เช่น ["shipment"] ในหน้าทะเบียนชิปเมนท์ (ไม่ระบุ = ทั้ง 3 ส่วน) */
+  segmentKeys?: readonly SegmentKey[];
+  /** การ์ดใบที่ 5 (กว้างกว่า) เช่น "ปิดงานวันนี้" ในหน้าทะเบียนชิปเมนท์ */
+  extra?: React.ReactNode;
 }
 
-export function OverviewKpiCards({ stats, onNavigateJobs }: OverviewKpiCardsProps) {
+export function OverviewKpiCards({ stats, onNavigateJobs, segmentKeys, extra }: OverviewKpiCardsProps) {
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+    <div
+      className={`grid grid-cols-1 sm:grid-cols-2 gap-4 ${
+        extra ? "xl:grid-cols-5" : "xl:grid-cols-4"
+      }`}
+    >
       {/* KPI 1: ปริมาณชิปเมนท์รวม */}
       <div className="bg-white rounded-xl border border-slate-200/90 p-5 shadow-xs flex flex-col justify-between hover:border-slate-300 card-hover-lift animate-fade-in-up">
         <div>
           <div className="flex items-center justify-between text-xs text-slate-500 font-medium">
             <span>ปริมาณชิปเมนท์รวม</span>
-            <span className="text-[11px] font-mono text-[#57534e]">VOLUME</span>
           </div>
           <div className="mt-2 text-[38px] font-extrabold leading-tight tracking-tight num text-[#1c1917]">
             {fmtNum(stats.total)}
           </div>
-          <div className="mt-1 text-xs text-slate-600 flex items-center gap-2">
-            <span>
-              ชิปเมนท์หลัก{" "}
-              <strong className="text-slate-900 font-semibold">
-                {fmtNum(stats.shipmentCount)}
-              </strong>
-            </span>
-            <span className="text-slate-300">|</span>
-            <span>
-              รถขนส่ง{" "}
-              <strong className="text-amber-700 font-semibold">
-                {fmtNum(stats.transportCount)}
-              </strong>
-            </span>
-          </div>
+          <SegmentRows
+            segments={stats.segments}
+            only={segmentKeys}
+            render={(x) => (
+              <>
+                {fmtNum(x.total)}
+                <span className="ml-1 font-normal text-slate-400">({pct(x.total, stats.total).toFixed(0)}%)</span>
+              </>
+            )}
+          />
         </div>
         <div className="mt-4 pt-3 border-t border-slate-100">
           <div className="h-1.5 rounded-full bg-slate-100 flex overflow-hidden">
@@ -76,22 +123,27 @@ export function OverviewKpiCards({ stats, onNavigateJobs }: OverviewKpiCardsProp
       <div className="bg-white rounded-xl border border-slate-200/90 p-5 shadow-xs flex flex-col justify-between hover:border-slate-300 card-hover-lift animate-fade-in-up [animation-delay:60ms]">
         <div>
           <div className="flex items-center justify-between text-xs text-slate-500 font-medium">
-            <span>อัตราปิดงานสำเร็จ</span>
-            <span className="text-[11px] font-mono text-emerald-700 font-semibold">
-              DELIVERY
-            </span>
+            <span>ปิดงานสำเร็จ</span>
           </div>
           <div className="mt-2 text-[38px] font-extrabold leading-tight tracking-tight num text-emerald-700">
-            {pct(stats.completed, stats.total).toFixed(1)}
-            <span className="text-xl ml-1 font-semibold text-slate-500">%</span>
+            {fmtNum(stats.completed)}
+            <span className="text-xl ml-1 font-semibold text-slate-500">งาน</span>
           </div>
           <div className="mt-1 text-xs text-slate-600">
-            ปิดงานสมบูรณ์แล้ว{" "}
-            <strong className="text-slate-900 font-semibold">
-              {fmtNum(stats.completed)}
-            </strong>{" "}
-            จาก {fmtNum(stats.total)} งาน
+            จากทั้งหมด{" "}
+            <strong className="text-slate-900 font-semibold">{fmtNum(stats.total)}</strong>{" "}
+            งาน
           </div>
+          <SegmentRows
+            segments={stats.segments}
+            only={segmentKeys}
+            render={(x) => (
+              <>
+                <span className="text-emerald-700">{fmtNum(x.completed)}</span>
+                <span className="ml-1 font-normal text-slate-400">/ {fmtNum(x.total)}</span>
+              </>
+            )}
+          />
         </div>
         <div className="mt-4 pt-3 border-t border-slate-100">
           <div className="h-1.5 rounded-full bg-slate-100 overflow-hidden">
@@ -108,26 +160,37 @@ export function OverviewKpiCards({ stats, onNavigateJobs }: OverviewKpiCardsProp
         <div>
           <div className="flex items-center justify-between text-xs text-slate-500 font-medium">
             <span>กำลังดำเนินการ</span>
-            <span className="text-[11px] font-mono text-amber-700 font-semibold">
-              ACTIVE
-            </span>
           </div>
           <div className="mt-2 text-[38px] font-extrabold leading-tight tracking-tight num text-[#1c1917]">
             {fmtNum(stats.open)}
           </div>
           <div className="mt-2 flex flex-wrap items-center gap-1.5">
             {stats.bookingCount !== undefined && stats.bookingCount > 0 && (
-              <span className="px-2 py-0.5 rounded-md bg-purple-50 border border-purple-200/80 text-purple-800 text-[11px] font-semibold">
+              <span className="px-2 py-0.5 rounded-md bg-purple-50 border border-purple-200/80 text-purple-800 text-[11px] font-semibold num">
                 Booking: {stats.bookingCount}
               </span>
             )}
-            <span className="px-2 py-0.5 rounded-md bg-blue-50 border border-blue-200/80 text-blue-800 text-[11px] font-semibold">
+            <span className="px-2 py-0.5 rounded-md bg-blue-50 border border-blue-200/80 text-blue-800 text-[11px] font-semibold num">
               Control: {stats.controlCount}
             </span>
-            <span className="px-2 py-0.5 rounded-md bg-amber-50 border border-amber-200/80 text-amber-800 text-[11px] font-semibold">
+            <span className="px-2 py-0.5 rounded-md bg-amber-50 border border-amber-200/80 text-amber-800 text-[11px] font-semibold num">
               Waiting: {stats.waitingCount}
             </span>
           </div>
+          <SegmentRows
+            segments={stats.segments}
+            only={segmentKeys}
+            render={(x) => (
+              <>
+                {fmtNum(x.open)}
+                <span className="ml-1 font-normal text-slate-400">
+                  {[x.booking && `B ${x.booking}`, x.control && `C ${x.control}`, x.waiting && `W ${x.waiting}`]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </span>
+              </>
+            )}
+          />
         </div>
         <div className="mt-4 pt-3 border-t border-slate-100">
           <div className="h-1.5 rounded-full bg-slate-100 overflow-hidden">
@@ -156,14 +219,7 @@ export function OverviewKpiCards({ stats, onNavigateJobs }: OverviewKpiCardsProp
                   : "text-slate-500"
               }
             >
-              งานเลยกำหนด ETD
-            </span>
-            <span
-              className={`text-[11px] font-mono font-semibold ${
-                stats.overdue > 0 ? "text-rose-700" : "text-[#57534e]"
-              }`}
-            >
-              {stats.overdue > 0 ? "ATTENTION" : "CLEARED"}
+              งานเลยกำหนด ETD/ETA
             </span>
           </div>
           <div
@@ -189,6 +245,17 @@ export function OverviewKpiCards({ stats, onNavigateJobs }: OverviewKpiCardsProp
               </span>
             )}
           </div>
+          <SegmentRows
+            segments={stats.segments}
+            only={segmentKeys}
+            render={(x) =>
+              x.overdue === null ? (
+                <span className="font-normal text-slate-400">—</span>
+              ) : (
+                <span className={x.overdue > 0 ? "text-rose-700" : "text-slate-500"}>{fmtNum(x.overdue)}</span>
+              )
+            }
+          />
         </div>
         <div className="mt-4 pt-3 border-t border-slate-200/60 flex items-center justify-between">
           {stats.overdue > 0 ? (
@@ -217,6 +284,7 @@ export function OverviewKpiCards({ stats, onNavigateJobs }: OverviewKpiCardsProp
           </div>
         </div>
       </div>
+      {extra && <div className="sm:col-span-2 xl:col-span-1 min-w-0 flex">{extra}</div>}
     </div>
   );
 }

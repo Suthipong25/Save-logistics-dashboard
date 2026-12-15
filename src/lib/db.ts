@@ -1,6 +1,9 @@
 import { Pool, PoolClient } from "pg";
 import { FinanceRecord, JobRecord, TransportRecord } from "@/types/dashboard";
 import type { FreightDataset, FreightRecord } from "@/lib/freight-parser";
+import { FREIGHT_ROW_PREFIX, freightToJobRecord } from "@/lib/freight-parser";
+import { classifyJob } from "@/domain/jobs/job-status";
+import { diffStages, fetchJobStages, insertStageChanges, stageOf } from "@/lib/stage-log";
 
 let pool: Pool | null = null;
 let localPool: Pool | null = null;
@@ -18,7 +21,11 @@ export function getDbPool(): Pool | null {
       connectionString: connStr,
       ssl: { rejectUnauthorized: false },
       max: 10,
+      connectionTimeoutMillis: 10000,
       idleTimeoutMillis: 30000,
+    });
+    pool.on("error", (err) => {
+      console.error("[DB] Idle cloud pool client error:", err.message);
     });
   }
   return pool;
@@ -35,27 +42,34 @@ export function getLocalDbPool(): Pool | null {
       idleTimeoutMillis: 30000,
       max: 5,
     });
+    localPool.on("error", (err) => {
+      console.warn("[DB] Idle local pool client error:", err.message);
+    });
   }
   return localPool;
 }
 
-function sanitizeDate(d: any): string | null {
+function sanitizeDate(d: unknown): string | null {
   if (!d) return null;
   const s = String(d).trim();
   if (!s || s === "null" || s === "undefined") return null;
   const m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
   if (m) {
-    const y = parseInt(m[1], 10);
+    let y = parseInt(m[1], 10);
+    if (y > 2400) y -= 543;
     const mo = parseInt(m[2], 10);
     const day = parseInt(m[3], 10);
     if (y >= 1990 && y <= 2050 && mo >= 1 && mo <= 12 && day >= 1 && day <= 31) {
-      return `${y}-${String(mo).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+      const check = new Date(Date.UTC(y, mo - 1, day));
+      if (check.getUTCFullYear() === y && check.getUTCMonth() === mo - 1 && check.getUTCDate() === day) {
+        return `${y}-${String(mo).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+      }
     }
   }
   return null;
 }
 
-function sanitizeNum(n: any): number | null {
+function sanitizeNum(n: unknown): number | null {
   if (n === null || n === undefined || n === "") return null;
   const num = Number(n);
   return isNaN(num) ? null : num;
@@ -155,8 +169,9 @@ export async function fetchTransportFromPostgres(): Promise<TransportRecord[] | 
   const p = getDbPool();
   if (!p) return null;
   try {
+    await ensureTransportColumns(p);
     const res = await p.query(`
-      SELECT 
+      SELECT
         trip_no AS "tripNo",
         trip_no AS "transportNo",
         job_no AS "jobNo",
@@ -174,7 +189,13 @@ export async function fetchTransportFromPostgres(): Promise<TransportRecord[] | 
         deliver_date AS "deliver",
         return_depot AS "returnDepot",
         status,
-        pod
+        pod,
+        NULLIF(join_no, '') AS "joinNo",
+        NULLIF(delivery_by, '') AS "deliveryBy",
+        NULLIF(delivery_request_date, '') AS "deliveryRequestDate",
+        NULLIF(delivery_actual_date, '') AS "deliveryActualDate",
+        NULLIF(invoice_no, '') AS "invoiceNo",
+        NULLIF(erp_status, '') AS "erpStatus"
       FROM public.transport_trips
       ORDER BY trip_no ASC;
     `);
@@ -240,10 +261,17 @@ export async function updateJobInPostgres(
   const values: any[] = [];
   let paramIdx = 1;
 
+  const DATE_PATCH_KEYS = new Set([
+    "etd", "eta", "jobDate", "draftDate", "customsDate", "doDate", "clearDate", "advanceDate",
+  ]);
   for (const [key, val] of Object.entries(patch)) {
     if (key in fieldMap) {
       setClauses.push(`${fieldMap[key]} = $${paramIdx++}`);
-      values.push(val === "" ? null : val);
+      if (DATE_PATCH_KEYS.has(key)) {
+        values.push(sanitizeDate(val));
+      } else {
+        values.push(val === "" ? null : val);
+      }
     }
   }
 
@@ -262,6 +290,14 @@ export async function updateJobInPostgres(
     }
     try {
       await client.query("BEGIN");
+      // สถานะเดิมก่อนแก้ (ใช้บันทึก log สถานะ)
+      const touchesStatus = ["status", "statusDetail", "statusRaw"].some((k) => k in patch);
+      const before = touchesStatus
+        ? await client.query(
+            `SELECT id, status, status_detail, status_raw FROM public.jobs WHERE ${whereCol} = $1 FOR UPDATE`,
+            [rowId ?? jobNo]
+          )
+        : null;
       const result = await client.query(
         `UPDATE public.jobs SET ${setClauses.join(", ")} WHERE ${whereCol} = $${paramIdx}`,
         values
@@ -270,6 +306,18 @@ export async function updateJobInPostgres(
       if (!result.rowCount) {
         await client.query("ROLLBACK");
         return false;
+      }
+      if (before && before.rows.length === 1) {
+        const r = before.rows[0];
+        const prev = stageOf(r.status, r.status_detail, r.status_raw);
+        const next = stageOf(
+          patch.status ?? r.status,
+          patch.statusDetail ?? r.status_detail,
+          patch.statusRaw ?? r.status_raw
+        );
+        if (prev !== next) {
+          await insertStageChanges(client, [{ key: String(r.id), prev, next, source: "web_edit" }]);
+        }
       }
 
       for (const [key, val] of Object.entries(patch)) {
@@ -285,7 +333,7 @@ export async function updateJobInPostgres(
       await client.query("COMMIT");
       return true;
     } catch (err) {
-      await client.query("ROLLBACK");
+      await client.query("ROLLBACK").catch(() => {});
       console.error("[DB] update error:", err);
       return false;
     } finally {
@@ -329,11 +377,16 @@ export function resolveUpdateStatus(j: Pick<JobRecord, "updateStatus" | "customs
   return from >= 0 && CUSTOMS_CODES.indexOf(next) > from ? next : current;
 }
 
+/** รหัสแถวงานที่ใช้เป็น primary key (เหมือนกันทั้งตอนบันทึกและตอนเก็บ log สถานะ) */
+function jobRowId(j: JobRecord, idx: number): string {
+  return j.id || `${j.month || "M"}_${j.sourceRow || (idx + 1)}_${j.jobNo || "UNKNOWN"}`;
+}
+
 async function executeJobsUpsertOnPool(poolInstance: Pool, jobs: JobRecord[], chunkSize = 100): Promise<number> {
   // Deduplicate by primary key `id` to prevent PostgreSQL "ON CONFLICT DO UPDATE command cannot affect row a second time"
   const dedupedMap = new Map<string, JobRecord>();
   jobs.forEach((j, idx) => {
-    const rowId = j.id || `${j.month || "M"}_${j.sourceRow || (idx + 1)}_${j.jobNo || "UNKNOWN"}`;
+    const rowId = jobRowId(j, idx);
     dedupedMap.set(rowId, { ...j, id: rowId });
   });
   const uniqueJobs = Array.from(dedupedMap.values());
@@ -427,7 +480,7 @@ async function executeJobsUpsertOnPool(poolInstance: Pool, jobs: JobRecord[], ch
     await client.query("COMMIT");
     return totalProcessed;
   } catch (err) {
-    await client.query("ROLLBACK");
+    await client.query("ROLLBACK").catch(() => {});
     throw err;
   } finally {
     client.release();
@@ -442,7 +495,25 @@ export async function upsertJobsToPostgres(
   if (!p) return { success: false, total: 0, error: "No DATABASE_URL configured" };
 
   try {
+    // อ่านสถานะเดิมก่อนบันทึก เพื่อเก็บ log การเปลี่ยนสถานะ (deduplicate ตาม jobRowId ก่อนกัน log ซ้ำ)
+    const keyedMap = new Map<string, { key: string; stage: ReturnType<typeof classifyJob> }>();
+    jobs.forEach((j, idx) => {
+      const key = jobRowId(j, idx);
+      keyedMap.set(key, { key, stage: classifyJob(j) });
+    });
+    const keyed = Array.from(keyedMap.values());
+    const before = await fetchJobStages(p, keyed.map((k) => k.key)).catch((err) => {
+      console.warn("[DB] stage log read warning:", err?.message);
+      return null;
+    });
+
     const total = await executeJobsUpsertOnPool(p, jobs);
+
+    if (before) {
+      await insertStageChanges(p, diffStages(before, keyed, "upload")).catch((err) => {
+        console.warn("[DB] stage log write warning:", err?.message);
+      });
+    }
     
     // Also sync to local LAN PostgreSQL if accessible
     const localP = getLocalDbPool();
@@ -461,8 +532,42 @@ export async function upsertJobsToPostgres(
 
 const TRANSPORT_COLS = [
   "trip_no", "job_no", "customer", "driver", "truck_type", "deliver_date", "status", "pod",
-  "driver_name", "transporter", "plate_no", "pickup_location", "pickup_date", "delivery_location", "return_depot"
+  "driver_name", "transporter", "plate_no", "pickup_location", "pickup_date", "delivery_location", "return_depot",
+  "join_no", "delivery_by", "delivery_request_date", "delivery_actual_date", "invoice_no", "erp_status"
 ];
+
+/** ตรวจคอลัมน์ Transport Performance แบบ read-only ก่อน (หลีกเลี่ยง ALTER TABLE ACCESS EXCLUSIVE lock ทุก cold start) */
+const EXTRA_TRANSPORT_COLS = ["join_no", "delivery_by", "delivery_request_date", "delivery_actual_date", "invoice_no", "erp_status"];
+const transportSchemaReady = new WeakMap<Pool, Promise<void>>();
+function ensureTransportColumns(poolInstance: Pool): Promise<void> {
+  let ready = transportSchemaReady.get(poolInstance);
+  if (!ready) {
+    ready = poolInstance
+      .query(
+        `SELECT column_name FROM information_schema.columns
+         WHERE table_schema = 'public' AND table_name = 'transport_trips' AND column_name = ANY($1::text[])`,
+        [EXTRA_TRANSPORT_COLS]
+      )
+      .then(async (res) => {
+        if (res.rows.length >= EXTRA_TRANSPORT_COLS.length) return;
+        await poolInstance.query(`
+          ALTER TABLE public.transport_trips
+            ADD COLUMN IF NOT EXISTS join_no TEXT,
+            ADD COLUMN IF NOT EXISTS delivery_by TEXT,
+            ADD COLUMN IF NOT EXISTS delivery_request_date TEXT,
+            ADD COLUMN IF NOT EXISTS delivery_actual_date TEXT,
+            ADD COLUMN IF NOT EXISTS invoice_no TEXT,
+            ADD COLUMN IF NOT EXISTS erp_status TEXT;
+        `);
+      })
+      .catch((err) => {
+        transportSchemaReady.delete(poolInstance);
+        throw err;
+      });
+    transportSchemaReady.set(poolInstance, ready);
+  }
+  return ready;
+}
 
 async function executeTransportUpsertOnPool(poolInstance: Pool, trips: any[], chunkSize = 100): Promise<number> {
   // Deduplicate by primary key `trip_no` to prevent PostgreSQL "ON CONFLICT DO UPDATE command cannot affect row a second time"
@@ -473,6 +578,7 @@ async function executeTransportUpsertOnPool(poolInstance: Pool, trips: any[], ch
   }
   const uniqueTrips = Array.from(dedupedTripsMap.values());
 
+  await ensureTransportColumns(poolInstance);
   const client: PoolClient = await poolInstance.connect();
   let totalProcessed = 0;
 
@@ -505,7 +611,13 @@ async function executeTransportUpsertOnPool(poolInstance: Pool, trips: any[], ch
           t.pickupLocation || "",
           t.pickupDate || null,
           t.deliveryLocation || "",
-          t.returnDepot || ""
+          t.returnDepot || "",
+          t.joinNo || "",
+          t.deliveryBy || "",
+          t.deliveryRequestDate || null,
+          t.deliveryActualDate || null,
+          t.invoiceNo || "",
+          t.erpStatus || ""
         ];
 
         for (const v of rowVals) {
@@ -517,9 +629,15 @@ async function executeTransportUpsertOnPool(poolInstance: Pool, trips: any[], ch
 
       if (valueRows.length === 0) continue;
 
+      // ค่าว่างจากไฟล์ต้องไม่ล้างข้อมูลเดิม (เช่น ทะเบียนรถ) และเที่ยวที่ยกเลิกไว้ไม่ถูกเปลี่ยนสถานะ
+      // (การบันทึกสถานะ ERP จาก PDF ส่งมาแค่เลข TS + erpStatus จึงต้องไม่ล้างช่องอื่น)
       const updateSet = TRANSPORT_COLS
         .filter((c) => c !== "trip_no")
-        .map((c) => `${c} = EXCLUDED.${c}`)
+        .map((c) =>
+          c === "status"
+            ? `status = CASE WHEN public.transport_trips.status = 'ยกเลิก' THEN public.transport_trips.status ELSE COALESCE(NULLIF(EXCLUDED.status, ''), public.transport_trips.status) END`
+            : `${c} = COALESCE(NULLIF(EXCLUDED.${c}, ''), public.transport_trips.${c})`
+        )
         .join(", ") + ", updated_at = CURRENT_TIMESTAMP";
 
       const query = `
@@ -536,7 +654,7 @@ async function executeTransportUpsertOnPool(poolInstance: Pool, trips: any[], ch
     await client.query("COMMIT");
     return totalProcessed;
   } catch (err) {
-    await client.query("ROLLBACK");
+    await client.query("ROLLBACK").catch(() => {});
     throw err;
   } finally {
     client.release();
@@ -739,13 +857,28 @@ export async function replaceFreightInPostgres(
   try {
     client = await p.connect();
     await client.query("BEGIN");
+    // สถานะ Freight เดิม เพื่อเก็บ log การเปลี่ยนสถานะ
+    const freightStage = (r: FreightRecord) => classifyJob(freightToJobRecord(r));
+    const prevRes = await client.query(`SELECT job_no, data FROM public.freight_jobs`);
+    const beforeStages = new Map(
+      prevRes.rows
+        .filter((r) => r.data && typeof r.data === "object")
+        .map((r) => [`${FREIGHT_ROW_PREFIX}${r.job_no}`, freightStage(r.data as FreightRecord)] as const)
+    );
+    // Deduplicate by primary key `job_no` before chunked ON CONFLICT DO UPDATE
+    const uniqueRecords = Array.from(new Map(dataset.records.map((r) => [r.jobNo, r])).values());
+    const stageChanges = diffStages(
+      beforeStages,
+      uniqueRecords.map((r) => ({ key: `${FREIGHT_ROW_PREFIX}${r.jobNo}`, stage: freightStage(r) })),
+      "freight_upload"
+    );
     const CHUNK = 200;
-    for (let i = 0; i < dataset.records.length; i += CHUNK) {
-      const chunk = dataset.records.slice(i, i + CHUNK);
+    for (let i = 0; i < uniqueRecords.length; i += CHUNK) {
+      const chunk = uniqueRecords.slice(i, i + CHUNK);
       const values: unknown[] = [];
       const rows = chunk.map((r, k) => {
         const b = k * 6;
-        values.push(r.jobNo, r.mode, r.jobDate || null, r.customer || null, r.status || null, JSON.stringify(r));
+        values.push(r.jobNo, r.mode, sanitizeDate(r.jobDate), r.customer || null, r.status || null, JSON.stringify(r));
         return `($${b + 1}, $${b + 2}, $${b + 3}::date, $${b + 4}, $${b + 5}, $${b + 6}::jsonb, now())`;
       });
       await client.query(
@@ -758,14 +891,15 @@ export async function replaceFreightInPostgres(
       );
     }
     await client.query(`DELETE FROM public.freight_jobs WHERE NOT (job_no = ANY($1::text[]))`, [
-      dataset.records.map((r) => r.jobNo),
+      uniqueRecords.map((r) => r.jobNo),
     ]);
     await client.query(`INSERT INTO public.freight_imports (sources, job_count) VALUES ($1::text[], $2)`, [
       dataset.sources,
-      dataset.records.length,
+      uniqueRecords.length,
     ]);
+    await insertStageChanges(client, stageChanges);
     await client.query("COMMIT");
-    return { success: true, total: dataset.records.length };
+    return { success: true, total: uniqueRecords.length };
   } catch (err: any) {
     if (client) await client.query("ROLLBACK").catch(() => {});
     console.error("[DB] replaceFreightInPostgres error:", err);

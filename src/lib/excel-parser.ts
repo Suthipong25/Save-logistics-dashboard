@@ -21,6 +21,8 @@
  */
 import * as XLSX from "xlsx";
 import { JobRecord } from "@/types/dashboard";
+import { classifyJob, isStageAdvance } from "@/domain/jobs/job-status";
+import { todayBangkok } from "@/domain/time";
 
 const thaiDecoder = new TextDecoder("windows-874");
 
@@ -229,6 +231,7 @@ function checkJobDiff(
     declarationNo?: string | null;
     customsStatus?: string | null;
     status?: string | null;
+    statusDetail?: string | null;
     hasExplicitStatus?: boolean;
     csName?: string | null;
     customer?: string | null;
@@ -301,10 +304,19 @@ function checkJobDiff(
   const isCustomsChanged = customsDiffs.length > 0;
 
   const statusDiffs: string[] = [];
-  if (incoming.hasExplicitStatus && incoming.status && incoming.status !== matchJob.status) {
-    statusDiffs.push(`สถานะงาน: ${matchJob.status || "-"} ➔ ${incoming.status}`);
-  } else if (incoming.customsStatus === "0409" && matchJob.status !== "Completed") {
-    statusDiffs.push(`สถานะงาน: ${matchJob.status || "-"} ➔ Completed (0409)`);
+  // เทียบระดับสถานะย่อย (Booking/Control/Waiting/Complete) และยอมเฉพาะการเดินหน้า
+  const exStage = classifyJob(matchJob);
+  if (incoming.hasExplicitStatus && incoming.status) {
+    const incStage = classifyJob({
+      status: incoming.status,
+      statusDetail: incoming.statusDetail || "",
+      statusRaw: "",
+    } as JobRecord);
+    if (isStageAdvance(exStage, incStage)) {
+      statusDiffs.push(`สถานะงาน: ${matchJob.statusDetail || matchJob.status || "-"} ➔ ${incoming.statusDetail || incoming.status}`);
+    }
+  } else if (incoming.customsStatus === "0409" && isStageAdvance(exStage, "Completed")) {
+    statusDiffs.push(`สถานะงาน: ${matchJob.statusDetail || matchJob.status || "-"} ➔ Job Complete (0409)`);
   }
   const isStatusChanged = statusDiffs.length > 0;
 
@@ -400,8 +412,8 @@ function parseFwdSea2Row(rawRows: string[][], idx: MasterIndex) {
       const linerBooking = cleanText(row1[7]);
       const localCust = cleanText(row1[8]);
       const pol = cleanText(row1[11]);
-      const commodity = cleanText(row1[14]);
       const loadingDate = excelDateToIso(cleanText(row1[14]));
+      const commodity = cleanText(row1[24]);
 
       const row2 = rawRows[r + 1] || [];
       const etaRaw = cleanText(row2[1]);
@@ -638,7 +650,57 @@ function parseTransportRows(rawRows: string[][]) {
     }
   }
 
-  const todayStr = new Date().toISOString().slice(0, 10);
+  const todayStr = todayBangkok();
+
+  // หาคอลัมน์จากชื่อหัวตาราง (รองรับรายงาน Performance ที่มี Size Truck / Delivery By / Inv No.)
+  // ถ้าไม่พบ ใช้ตำแหน่งคอลัมน์ของรูปแบบเดิม (examination_delivery.xls)
+  const headers = rawRows[headerIdx].map((c) => cleanText(c).toUpperCase());
+  const findCol = (...names: string[]) => {
+    for (const n of names) {
+      const i = headers.findIndex((h) => h === n);
+      if (i >= 0) return i;
+    }
+    return -1;
+  };
+  const isPerformance = findCol("PICKUP FROM") >= 0 && findCol("DELIVERY TO") >= 0;
+  const C = isPerformance
+    ? {
+        join: findCol("JOIN NO.", "JOIN NO"),
+        job: findCol("JOB NO.", "JOB NO"),
+        customer: findCol("CUSTOMER"),
+        pickupFrom: findCol("PICKUP FROM"),
+        pickupDate: findCol("PICKUP ACTUALLY DATE", "PICKUP REQUEST DATE"),
+        pickupReqDate: findCol("PICKUP REQUEST DATE"),
+        deliveryTo: findCol("DELIVERY TO"),
+        deliveryReqDate: findCol("DELIVERY REQUEST DATE"),
+        deliveryActDate: findCol("DELIVERY ACTUALLY DATE"),
+        returnTo: findCol("RETURN TO"),
+        deliveryBy: findCol("DELIVERY BY"),
+        plate: findCol("PLATE NO.", "PLATE NO"),
+        driver: findCol("DRIVER"),
+        invoice: findCol("INV NO.", "INV NO", "INVOICE NO."),
+        sizeCols: headers
+          .map((h, i) => (h.startsWith("SIZE TRUCK") ? i : -1))
+          .filter((i) => i >= 0),
+      }
+    : null;
+
+  // รายงาน Performance: ขนาดรถอยู่หลายคอลัมน์ (จำนวนคันต่อขนาด) → รวมเป็นข้อความ เช่น "1 x 6 WHEELS"
+  const truckFromSizeCols = (row: string[]) => {
+    if (!C) return "";
+    const parts: string[] = [];
+    for (const i of C.sizeCols) {
+      const n = Number(cleanText(row[i]).replace(/,/g, ""));
+      if (n > 0) parts.push(`${n} x ${headers[i].replace("SIZE TRUCK", "").trim()}`);
+    }
+    return parts.join(", ");
+  };
+  const cleanInvoice = (s: string) =>
+    s
+      .split(/<br\s*\/?>|,/i)
+      .map((x) => x.trim())
+      .filter((x) => x && x !== "-")
+      .join(", ");
 
   for (let rIdx = headerIdx + 1; rIdx < rawRows.length; rIdx++) {
     const row = rawRows[rIdx];
@@ -647,8 +709,8 @@ function parseTransportRows(rawRows: string[][]) {
     if (lineStr.includes("TOTAL :") || lineStr.includes("TOTAL:")) continue;
 
     const val = (i: number) => (i >= 0 && i < row.length ? cleanText(row[i]) : "");
-    const col2 = stripModeSuffix(val(2));
-    const col3 = stripModeSuffix(val(3));
+    const col2 = stripModeSuffix(val(C ? C.join : 2));
+    const col3 = stripModeSuffix(val(C ? C.job : 3));
 
     const tsNo = col3.startsWith("TS")
       ? col3
@@ -658,6 +720,51 @@ function parseTransportRows(rawRows: string[][]) {
     if (!tsNo || tsNo.length < 4) continue;
 
     const linkedJob = !col2.startsWith("TS") && col2.length >= 4 ? col2 : "";
+
+    if (C) {
+      const truck = truckFromSizeCols(row);
+      const transporter = val(C.deliveryBy);
+      const driver = val(C.driver);
+      const reqDate = excelDateToIso(val(C.deliveryReqDate));
+      const actDate = excelDateToIso(val(C.deliveryActDate));
+      const invoiceNo = cleanInvoice(val(C.invoice));
+      const dDate = reqDate || actDate;
+      const status = /\b(INV|IV)/i.test(invoiceNo)
+        ? "Complete"
+        : dDate && todayStr >= dDate
+        ? "Control"
+        : "Booking";
+      trips.push({
+        tripNo: tsNo,
+        transportNo: tsNo,
+        jobNo: linkedJob || "",
+        joinNo: col2,
+        customer: val(C.customer),
+        driver: driver || transporter || truck,
+        driverName: driver,
+        transporter,
+        deliveryBy: transporter,
+        truckType: truck,
+        container: truck,
+        plateNo: val(C.plate),
+        pickupLocation: val(C.pickupFrom),
+        pickupDate: excelDateToIso(val(C.pickupDate)) || excelDateToIso(val(C.pickupReqDate)),
+        deliveryLocation: val(C.deliveryTo),
+        deliver: dDate,
+        deliverDate: dDate,
+        deliveryRequestDate: reqDate,
+        deliveryActualDate: actDate,
+        returnDepot: val(C.returnTo),
+        invoiceNo,
+        status,
+        pod: "",
+        bookingDate: dmyToIso(val(1)),
+        reportFrom,
+        reportTo,
+      });
+      continue;
+    }
+
     const cust = val(4);
     const vol = val(6);
     const pFrom = val(9);
@@ -780,10 +887,15 @@ function parseSheetRows(
 
   const headerCols = rawRows[headerIdx].map((c) => cleanText(c).toUpperCase());
   const getColIdx = (names: string[]) => {
-    for (let i = 0; i < headerCols.length; i++) {
-      for (const n of names) {
-        if (headerCols[i].includes(n.toUpperCase())) return i;
-      }
+    for (const n of names) {
+      const target = n.toUpperCase();
+      const exact = headerCols.findIndex((h) => h === target);
+      if (exact >= 0) return exact;
+    }
+    for (const n of names) {
+      const target = n.toUpperCase();
+      const partial = headerCols.findIndex((h) => h.includes(target));
+      if (partial >= 0) return partial;
     }
     return -1;
   };
@@ -858,9 +970,6 @@ function parseSheetRows(
         declarationNo.toUpperCase()
       )
     ) {
-      if (!declTypeVal) {
-        // classified as declaration type, not declaration number
-      }
       declarationNo = "";
     }
 
@@ -889,7 +998,8 @@ function parseSheetRows(
     // แปลงสถานะจากคอลัมน์ STATUS JOB และรหัสใบขน (0109-0409) ให้ตรงกับมาตรฐาน Dashboard
     // hasExplicitStatus = true เมื่อไฟล์มีคอลัมน์ STATUS JOB จริง (เพื่อให้ StagingUploadView ยอมอัปเดตสถานะทับได้)
     const stLower = stRaw.toLowerCase();
-    const hasExplicitStatus = Boolean(stRaw);
+    // นับเป็นสถานะที่ระบุชัดเฉพาะข้อความที่รู้จัก — ข้อความอื่นไม่ทับสถานะเดิมเป็น Job Control
+    const hasExplicitStatus = /complete|เสร็จ|cancel|ยกเลิก|wait|รอ|booking|request|control/.test(stLower);
     let parsedStatus = "In Progress";
     let parsedStatusDetail = "Job Control";
     if (customsSt === "0409" || stLower.includes("complete") || stLower.includes("เสร็จ")) {
@@ -902,9 +1012,9 @@ function parseSheetRows(
     } else if (stLower.includes("wait") || stLower.includes("รอ")) {
       parsedStatus = "In Progress";
       parsedStatusDetail = "Job Waiting";
-    } else if (stLower.includes("booking")) {
+    } else if (stLower.includes("booking") || stLower.includes("request")) {
       parsedStatus = "Booking";
-      parsedStatusDetail = "Job Booking";
+      parsedStatusDetail = "Job Booking Request";
     }
 
     let gwVal: number | null = null;
@@ -925,11 +1035,15 @@ function parseSheetRows(
     const rawHbl = cleanText(val(idxHbl));
     const blKey = stripModeSuffix(rawMbl || rawHbl);
 
+    // งาน SH ห้ามรวมเข้าแถวที่ใช้เลข Freight (SI/SE/AI/AE + 8 หลัก)
+    const isShipping = /^SH/.test(effectiveKey);
+    const keep = (j: JobRecord | undefined) =>
+      j && !(isShipping && /^(SI|SE|AI|AE)\d{8}$/.test((j.jobNo || "").trim().toUpperCase())) ? j : undefined;
     const match =
-      idx.byNo.get(effectiveKey) ||
-      idx.byJoin.get(effectiveKey) ||
-      (joinNo ? idx.byNo.get(joinNo) || idx.byJoin.get(joinNo) : undefined) ||
-      (blKey && blKey.length >= 6 ? idx.byBl.get(blKey) : undefined);
+      keep(idx.byNo.get(effectiveKey)) ||
+      keep(idx.byJoin.get(effectiveKey)) ||
+      (joinNo ? keep(idx.byNo.get(joinNo)) || keep(idx.byJoin.get(joinNo)) : undefined) ||
+      (blKey && blKey.length >= 6 ? keep(idx.byBl.get(blKey)) : undefined);
     const actionType = match ? "update" : "new";
     const { isChanged, isDateChanged, isCustomsChanged, isStatusChanged, diffStr, exEtd, exEta, note } = checkJobDiff(
       {
@@ -941,6 +1055,7 @@ function parseSheetRows(
         containerType: val(idxCntr),
         customsStatus: customsSt,
         status: parsedStatus,
+        statusDetail: parsedStatusDetail,
         hasExplicitStatus,
         csName: val(idxCs),
         customer,
@@ -1139,8 +1254,9 @@ export function parseUploadedExcelBuffer(
     } else {
       for (const r of rows) {
         const key = String(r.jobNo || "");
-        if (key && !seenKeys.has(key)) {
-          seenKeys.add(key);
+        const dedupKey = `${key}|${String(r.bl || "")}|${String(r.invoiceNo || "")}`;
+        if (key && !seenKeys.has(dedupKey)) {
+          seenKeys.add(dedupKey);
           allRows.push(r);
         }
       }

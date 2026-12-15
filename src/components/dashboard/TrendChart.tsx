@@ -27,6 +27,10 @@ import React, { useState, useMemo, useEffect } from "react";
 import { BarChart2, TrendingUp, Hash, Info } from "lucide-react";
 import { fmtNum } from "@/lib/dashboard-helpers";
 
+// เดือนปัจจุบัน (เวลาไทย) — ใช้ตรงกับเดือนที่ OverviewView แสดงเมื่อเลือก "ทุกเดือน"
+const NOW_MONTH = new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 7);
+const CURRENT_MONTH = NOW_MONTH.startsWith("2026-") ? NOW_MONTH : "2026-12";
+
 /* ============================================================================
  * TYPE DEFINITIONS
  * ============================================================================ */
@@ -278,7 +282,7 @@ export default function TrendChart({
       ) : (
       <div className="flex flex-wrap items-center justify-between gap-3 pb-3.5 border-b border-[#e7e5e4]">
         {/* Toggle Mode Segmented Buttons */}
-        <div className="inline-flex rounded-[8px] border border-[#d6d3d1] bg-[#f8fafc] p-0.5 text-xs font-semibold shadow-2xs">
+        <div className="inline-flex rounded-[8px] border border-[#d6d3d1] bg-[#f8f7f5] p-0.5 text-xs font-semibold shadow-2xs">
           <button
             type="button"
             onClick={() => {
@@ -492,11 +496,22 @@ export default function TrendChart({
                 return (
                   <g
                     key={`bar-col-${d.key || i}`}
-                    className="cursor-pointer"
+                    className="cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#9a3412]"
+                    tabIndex={viewMode === "months" ? 0 : undefined}
+                    role={viewMode === "months" ? "button" : undefined}
+                    aria-label={viewMode === "months" ? `ดูรายละเอียดรายวันของ ${d.label || d.key}` : undefined}
                     onMouseEnter={() => setHoverIndex(i)}
+                    onFocus={() => setHoverIndex(i)}
+                    onBlur={() => setHoverIndex(null)}
                     onClick={() => {
                       // รายเดือน: คลิกแท่งเพื่อเจาะดูรายวันของเดือนนั้น
                       if (viewMode === "months") onSelectMonth(d.key);
+                    }}
+                    onKeyDown={(e) => {
+                      if (viewMode === "months" && (e.key === "Enter" || e.key === " ")) {
+                        e.preventDefault();
+                        onSelectMonth(d.key);
+                      }
                     }}
                   >
                     {/* Hover Column Background Pillar */}
@@ -522,7 +537,7 @@ export default function TrendChart({
                         ry={seg.isTop ? 4 : 0}
                         fill={seg.color}
                         opacity={isHovered ? 1 : 0.92}
-                        className="transition-all duration-150 pointer-events-none"
+                        className="transition-opacity duration-150 pointer-events-none"
                       />
                     ))}
 
@@ -633,12 +648,24 @@ export default function TrendChart({
                 return (
                   <g
                     key={d.key || i}
+                    tabIndex={0}
+                    role="button"
+                    aria-label={`ดูรายละเอียดรายวันของ ${d.label || d.key}`}
                     onMouseEnter={() => setHoverIndex(i)}
+                    onFocus={() => setHoverIndex(i)}
+                    onBlur={() => setHoverIndex(null)}
                     onClick={() => {
                       onSelectMonth(d.key);
                       setViewMode("daily");
                     }}
-                    className="cursor-pointer"
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        onSelectMonth(d.key);
+                        setViewMode("daily");
+                      }
+                    }}
+                    className="cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#9a3412]"
                   >
                     {/* Invisible wider hit area */}
                     <rect
@@ -664,7 +691,7 @@ export default function TrendChart({
                           fill={s.color}
                           stroke="#ffffff"
                           strokeWidth={isHovered ? 2.2 : 1.5}
-                          className="transition-all duration-150"
+                          className="transition-[r,stroke-width] duration-150"
                         />
                       );
                     })}
@@ -770,7 +797,7 @@ export default function TrendChart({
                 <span className="text-[10px] text-white/60 font-normal">คลิกเพื่อดูแผนภูมิแท่ง</span>
               )}
             </div>
-            <div className="mt-2.5 space-y-1.5 font-variant-numeric:tabular-nums">
+            <div className="mt-2.5 space-y-1.5 tabular-nums">
               {SERIES_LIST.map((s) => {
                 if (!visibleSeries[s.key]) return null;
                 const val = (hoveredPoint[s.key] as number) || 0;

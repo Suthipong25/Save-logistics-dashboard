@@ -15,9 +15,10 @@ export async function GET() {
         hiddenSheets: [],
       });
     }
-    const data = JSON.parse(fs.readFileSync(qualityPath, "utf-8"));
+    const data = JSON.parse(fs.readFileSync(qualityPath, "utf-8").replace(/^\uFEFF/, ""));
     return NextResponse.json(data);
-  } catch (err: any) {
-    return NextResponse.json({ error: err.message }, { status: 500 });
+  } catch (err: unknown) {
+    console.error("[QUALITY] read failed:", err);
+    return NextResponse.json({ error: "อ่านข้อมูลแจ้งเตือนคุณภาพไม่สำเร็จ" }, { status: 500 });
   }
 }

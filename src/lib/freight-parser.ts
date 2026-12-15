@@ -13,6 +13,7 @@
  */
 
 import type { JobRecord } from "@/types/dashboard";
+import { FREIGHT_ROW_PREFIX } from "@/domain/freight";
 
 export type FreightMode = "SI" | "SE" | "AI" | "AE";
 
@@ -119,9 +120,16 @@ export function parseThaiDmy(v: unknown): { date: string; time: string } {
   const raw = s(v);
   const m = raw.match(/(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}:\d{2}))?/);
   if (!m) return { date: "", time: "" };
-  const [, d, mo, y, t] = m;
-  const time = t && t !== "00:00" ? t : "";
-  return { date: `${y}-${mo.padStart(2, "0")}-${d.padStart(2, "0")}`, time };
+  const d = parseInt(m[1], 10);
+  const mo = parseInt(m[2], 10);
+  let y = parseInt(m[3], 10);
+  if (y > 2400) y -= 543;
+  const check = new Date(Date.UTC(y, mo - 1, d));
+  if (check.getUTCFullYear() !== y || check.getUTCMonth() !== mo - 1 || check.getUTCDate() !== d) {
+    return { date: "", time: "" };
+  }
+  const time = m[4] && m[4] !== "00:00" ? m[4] : "";
+  return { date: `${y}-${String(mo).padStart(2, "0")}-${String(d).padStart(2, "0")}`, time };
 }
 
 const MON: Record<string, string> = {
@@ -136,8 +144,10 @@ function flightDate(flight: string, jobDate: string): string {
   const mo = MON[m[2].toUpperCase()];
   if (!mo) return "";
   let year = Number(jobDate.slice(0, 4));
-  // งานเปิดปลายปีแต่บินต้นปีถัดไป
-  if (Number(mo) < Number(jobDate.slice(5, 7)) - 6) year += 1;
+  const jobMo = Number(jobDate.slice(5, 7));
+  // งานเปิดปลายปีแต่บินต้นปีถัดไป หรือเปิดต้นปีแต่บินปลายปีก่อน
+  if (Number(mo) < jobMo - 6) year += 1;
+  else if (Number(mo) > jobMo + 6) year -= 1;
   return `${year}-${mo}-${m[1].padStart(2, "0")}`;
 }
 
@@ -304,10 +314,11 @@ export function parseJobSummaryText(text: string): Map<string, JobSummaryRow> {
 
 /** รวมข้อมูลใหม่เข้ากับชุดเดิม — แทนที่ตามโหมดที่อัปโหลด, คงสถานะเดิมถ้าไฟล์ใหม่ไม่มี */
 export function mergeFreight(existing: FreightRecord[], incoming: FreightRecord[]): FreightRecord[] {
+  const dedupedIncoming = Array.from(new Map(incoming.map((r) => [r.jobNo, r])).values());
   const prev = new Map(existing.map((r) => [r.jobNo, r]));
-  const modes = new Set(incoming.map((r) => r.mode));
+  const modes = new Set(dedupedIncoming.map((r) => r.mode));
   const kept = existing.filter((r) => !modes.has(r.mode));
-  const merged = incoming.map((r) => {
+  const merged = dedupedIncoming.map((r) => {
     const old = prev.get(r.jobNo);
     if (!old) return r;
     return {
@@ -321,8 +332,35 @@ export function mergeFreight(existing: FreightRecord[], incoming: FreightRecord[
   return [...kept, ...merged];
 }
 
-/** id ของแถวที่แปลงจากงาน Freight (ใช้แยกออกจากงานในทะเบียนชิปเมนท์) */
-export const FREIGHT_ROW_PREFIX = "freight:";
+/**
+ * นำสถานะจาก JOB SUBMITTED SUMMARY เข้างาน Freight ที่มีอยู่ (จับคู่ด้วยเลขงาน)
+ * สถานะว่างใน PDF ไม่ทับค่าเดิม · งานที่ไม่มีในชุดเดิมไม่เพิ่ม (ข้อมูลงานหลักมาจากรายงาน Booking)
+ */
+export function applyJobSummary(
+  records: FreightRecord[],
+  summary: Map<string, JobSummaryRow>,
+): { records: FreightRecord[]; matched: number; changed: number; unknown: number } {
+  let matched = 0;
+  let changed = 0;
+  const next = records.map((r) => {
+    const s = summary.get(r.jobNo);
+    if (!s) return r;
+    matched++;
+    const status = s.status || r.status;
+    if (status !== r.status) changed++;
+    return {
+      ...r,
+      status,
+      customer: s.customer || r.customer,
+      openDate: s.openDate || r.openDate || "",
+      daysOpen: s.daysOpen || r.daysOpen || 0,
+    };
+  });
+  return { records: next, matched, changed, unknown: summary.size - matched };
+}
+
+/** id ของแถวที่แปลงจากงาน Freight (ใช้แยกออกจากงานในทะเบียนชิปเมนท์) — ค่าจริงอยู่ที่ @/domain/freight */
+export { FREIGHT_ROW_PREFIX };
 
 /**
  * แปลงงาน AIR/OCEAN Freight เป็นรูปแบบ JobRecord (service = "Freight") สำหรับหน้าภาพรวม
@@ -330,7 +368,13 @@ export const FREIGHT_ROW_PREFIX = "freight:";
  */
 export function freightToJobRecord(r: FreightRecord): JobRecord {
   const st = r.status.toLowerCase();
-  const status: JobRecord["status"] = st.includes("complete") ? "Completed" : st.includes("control") ? "In Progress" : "Booking";
+  const status: JobRecord["status"] = st.includes("complete")
+    ? "Completed"
+    : st.includes("cancel")
+      ? "Cancelled"
+      : st.includes("control") || st.includes("wait")
+        ? "In Progress"
+        : "Booking";
   const exp = r.mode === "SE" || r.mode === "AE";
   const primary = exp ? r.etd || r.eta : r.eta || r.etd;
   const month = (primary || r.jobDate || "").slice(0, 7) || null;
