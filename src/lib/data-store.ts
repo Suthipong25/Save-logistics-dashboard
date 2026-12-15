@@ -1,5 +1,6 @@
 import fs from "fs";
 import path from "path";
+import crypto from "crypto";
 import { execFile } from "child_process";
 import type { FreightDataset } from "@/lib/freight-parser";
 import {
@@ -85,17 +86,23 @@ export function getJobs(): JobRecord[] {
   }
 }
 
+export function invalidateJobsCache(): void {
+  memoryJobsCache = null;
+  lastJobsMtime = 0;
+}
+
 async function persistJobsAsync(): Promise<void> {
   if (isSaving) {
     pendingSave = true;
     return;
   }
   isSaving = true;
+  const targetPath = path.join(DATA_DIR, "jobs.json");
+  const tmpPath = path.join(DATA_DIR, `jobs.json.tmp.${crypto.randomUUID()}`);
   try {
+    await fs.promises.mkdir(DATA_DIR, { recursive: true });
     const jobs = memoryJobsCache || getJobs();
     const payload = JSON.stringify({ jobs, generatedAt: new Date().toISOString(), count: jobs.length }, null, 1);
-    const targetPath = path.join(DATA_DIR, "jobs.json");
-    const tmpPath = path.join(DATA_DIR, `jobs.json.tmp.${Date.now()}`);
 
     // Atomic write via temp file
     await fs.promises.writeFile(tmpPath, payload, "utf-8");
@@ -105,6 +112,7 @@ async function persistJobsAsync(): Promise<void> {
     const stats = await fs.promises.stat(targetPath);
     lastJobsMtime = stats.mtimeMs;
   } catch (err) {
+    await fs.promises.unlink(tmpPath).catch(() => {});
     console.error("[DATA STORE] Error saving jobs.json async:", err);
   } finally {
     isSaving = false;
@@ -117,9 +125,7 @@ async function persistJobsAsync(): Promise<void> {
 
 function syncJobToSQLiteAsync(jobNo: string, patch: Partial<JobRecord>): void {
   try {
-    const localScript = path.resolve(process.cwd(), "scripts/update_job_sqlite.py");
-    const fallbackScript = path.resolve(process.cwd(), "../backend/scripts/update_job_sqlite.py");
-    const scriptPath = fs.existsSync(localScript) ? localScript : fallbackScript;
+    const scriptPath = path.resolve(process.cwd(), "scripts/update_job_sqlite.py");
     if (!fs.existsSync(scriptPath)) return;
 
     const pythonExe = process.env.PYTHON_PATH || "python";
@@ -239,7 +245,6 @@ export function getSnapshots(): SnapshotManifestEntry[] {
       process.env.SNAPSHOTS_MANIFEST,
       path.join(process.cwd(), "backups", "snapshots", "manifest.json"),
       path.join(process.cwd(), "../backups/snapshots/manifest.json"),
-      "C:/Users/User/Desktop/n8n/backups/snapshots/manifest.json",
     ].filter(Boolean) as string[];
 
     const manifestPath = candidates.find((p) => fs.existsSync(p));
@@ -268,8 +273,14 @@ export function getFreight(): FreightDataset {
 }
 
 export async function saveFreight(dataset: FreightDataset): Promise<void> {
+  await fs.promises.mkdir(DATA_DIR, { recursive: true });
   const targetPath = path.join(DATA_DIR, "freight.json");
-  const tmpPath = path.join(DATA_DIR, `freight.json.tmp.${Date.now()}`);
-  await fs.promises.writeFile(tmpPath, JSON.stringify(dataset, null, 1), "utf-8");
-  await fs.promises.rename(tmpPath, targetPath);
+  const tmpPath = path.join(DATA_DIR, `freight.json.tmp.${crypto.randomUUID()}`);
+  try {
+    await fs.promises.writeFile(tmpPath, JSON.stringify(dataset, null, 1), "utf-8");
+    await fs.promises.rename(tmpPath, targetPath);
+  } catch (err) {
+    await fs.promises.unlink(tmpPath).catch(() => {});
+    throw err;
+  }
 }

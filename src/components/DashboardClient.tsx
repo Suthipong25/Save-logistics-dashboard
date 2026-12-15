@@ -30,19 +30,29 @@ import {
   SnapshotManifestEntry,
   FinanceRecord,
 } from "@/types/dashboard";
-import { fmtNum, fmtDate } from "@/lib/dashboard-helpers";
+import { fmtNum, fmtDate, withJoinDeadlines, withJoinBookingStatus } from "@/lib/dashboard-helpers";
+import { freightToJobRecord, type FreightDataset } from "@/lib/freight-parser";
+import type { DeferrableDataset, PageKey } from "@/lib/page-data";
+import dynamic from "next/dynamic";
 
 // นำเข้าคอมโพเนนต์ย่อยที่แยกส่วนไว้ในโฟลเดอร์ src/components/dashboard/
+// หน้าแรก (ภาพรวม) และ JobDrawer (แสดงทุกหน้า) โหลดมากับไฟล์หลัก — หน้าอื่นแยกไฟล์ โหลดเมื่อเปิดหน้านั้น
 import OverviewView from "./dashboard/OverviewView";
-import JobsTable from "./dashboard/JobsTable";
-import TransportTable from "./dashboard/TransportTable";
-import SafetyRecoveryView from "./dashboard/SafetyRecoveryView";
-import FinanceView from "./dashboard/FinanceView";
-import CompanyJobsView from "./dashboard/CompanyJobsView";
 import JobDrawer from "./dashboard/JobDrawer";
-import { StagingUploadView } from "./dashboard/StagingUploadView";
-import FreightView from "./dashboard/FreightView";
-import type { FreightDataset } from "@/lib/freight-parser";
+import { useDeferredDatasets } from "./dashboard/useDeferredDatasets";
+import { TableSkeleton } from "./dashboard/Skeleton";
+
+const viewLoading = () => <TableSkeleton />;
+const JobsTable = dynamic(() => import("./dashboard/JobsTable"), { loading: viewLoading });
+const TransportTable = dynamic(() => import("./dashboard/TransportTable"), { loading: viewLoading });
+const SafetyRecoveryView = dynamic(() => import("./dashboard/SafetyRecoveryView"), { loading: viewLoading });
+const FinanceView = dynamic(() => import("./dashboard/FinanceView"), { loading: viewLoading });
+const CompanyJobsView = dynamic(() => import("./dashboard/CompanyJobsView"), { loading: viewLoading });
+const StagingUploadView = dynamic(
+  () => import("./dashboard/StagingUploadView").then((m) => m.StagingUploadView),
+  { loading: viewLoading },
+);
+const FreightView = dynamic(() => import("./dashboard/FreightView"), { loading: viewLoading });
 
 import {
   LayoutDashboard,
@@ -64,15 +74,6 @@ import {
 /* ============================================================================
  * 1. TYPES & PAGE METADATA CONFIGURATION
  * ============================================================================ */
-type PageKey =
-  | "overview"
-  | "jobs"
-  | "transport"
-  | "companies"
-  | "finance"
-  | "freight"
-  | "upload"
-  | "safety";
 
 const PAGE_META: Record<PageKey, { title: string; sub: string }> = {
   overview: {
@@ -136,6 +137,8 @@ interface DashboardClientProps {
   initialJobNo?: string;
   /** เปิดโหมดแก้ไขทันทีหรือไม่ */
   initialEdit?: boolean;
+  /** ข้อมูลชุดที่ไม่ได้ส่งมากับหน้าแรก (ดึงทีหลังผ่าน /api/dashboard?include=...) */
+  deferredData?: readonly DeferrableDataset[];
 }
 
 export default function DashboardClient({
@@ -152,6 +155,7 @@ export default function DashboardClient({
   initialPage = "overview",
   initialJobNo,
   initialEdit = false,
+  deferredData = [],
 }: DashboardClientProps) {
   /* ==========================================================================
    * 2. STATE MANAGEMENT (DATA STORES)
@@ -208,6 +212,8 @@ export default function DashboardClient({
 
   // ตัวเลือกส่งต่อการกรองเฉพาะงานเกินกำหนดจากหน้า Overview ไปยัง Jobs Table
   const [jobsOverdueOnly, setJobsOverdueOnly] = useState<boolean>(false);
+  // วันที่ปิดงาน (YYYY-MM-DD) ที่เลือกจากการ์ด "ปิดงานวันนี้" ในหน้าภาพรวม
+  const [jobsCompletedDay, setJobsCompletedDay] = useState<string | null>(null);
 
   // รหัสงานที่เปิดใน Drawer (null หากปิด Drawer)
   const [selectedJobNo, setSelectedJobNo] = useState<string | null>(
@@ -232,6 +238,17 @@ export default function DashboardClient({
   useEffect(() => {
     setMounted(true);
   }, []);
+
+  // งาน SH… ที่ Join กับงานที่ยังเป็น Job Booking Request (รายงาน Booking ของชิปปิ้ง หรือ Freight) → แสดงเป็น Booking
+  const statusJobs = useMemo(
+    () => withJoinBookingStatus(jobs, jobs, freight.records.map(freightToJobRecord)),
+    [jobs, freight],
+  );
+  // งานที่ไม่มี ETA/ETD ของตัวเอง ยืมจากงาน Join (รวม Freight) ให้ทุกหน้านับงานเลยกำหนดตรงกัน
+  const viewJobs = useMemo(
+    () => withJoinDeadlines(statusJobs, [...statusJobs, ...freight.records.map(freightToJobRecord)]),
+    [statusJobs, freight],
+  );
 
   // ค้นหา Job Record ที่กำลังเลือกเปิดดูใน Drawer
   const selectedJob = useMemo(
@@ -270,6 +287,14 @@ export default function DashboardClient({
     setTimeout(() => setToastMsg(null), 4000);
   }
 
+  // เที่ยวรถที่ไม่ได้มากับหน้าแรก → ดึงทีหลังเมื่อเปิดหน้าที่ต้องใช้ (หรือเบื้องหลังหลังหน้าแรกแสดง)
+  const deferred = useDeferredDatasets({
+    initialDeferred: deferredData,
+    page,
+    setTransport,
+    showToast,
+  });
+
   /* ==========================================================================
    * 5. REAL-TIME DATA SYNCHRONIZATION
    * ซิงก์ข้อมูลสดจาก SharePoint Excel ผ่าน API Route
@@ -296,7 +321,10 @@ export default function DashboardClient({
       } else {
         setDataWarning(data.dataWarning || null);
         if (Array.isArray(data.jobs)) setJobs(data.jobs);
-        if (Array.isArray(data.transport)) setTransport(data.transport);
+        if (Array.isArray(data.transport)) {
+          setTransport(data.transport);
+          deferred.markLoaded(["transport"]);
+        }
         if (Array.isArray(data.finance)) setFinance(data.finance);
         if (Array.isArray(data.advances)) setAdvances(data.advances);
         if (data.qualityAlerts) setQualityAlerts(data.qualityAlerts);
@@ -493,9 +521,9 @@ export default function DashboardClient({
         <main className="p-4 lg:p-8 max-w-[1600px] w-full mx-auto">
           <div key={page} className="animate-view-in space-y-6">
             {/* VIEW 1: EXECUTIVE OVERVIEW */}
-            {page === "overview" && (
+            {page === "overview" && !deferred.waitingFor(page) && (
               <OverviewView
-                jobs={jobs}
+                jobs={viewJobs}
                 transport={transport}
                 monthFilter={monthFilter}
                 setMonthFilter={setMonthFilter}
@@ -504,6 +532,12 @@ export default function DashboardClient({
                 onSelectJobNo={(jobNo) => setSelectedJobNo(jobNo)}
                 onNavigateJobs={(overdueOnly) => {
                   setJobsOverdueOnly(Boolean(overdueOnly));
+                  setJobsCompletedDay(null);
+                  setPage("jobs");
+                }}
+                onNavigateCompletedDay={(day) => {
+                  setJobsOverdueOnly(false);
+                  setJobsCompletedDay(day);
                   setPage("jobs");
                 }}
               />
@@ -512,17 +546,21 @@ export default function DashboardClient({
             {/* VIEW 2: ALL SHIPMENTS TABLE */}
             {page === "jobs" && (
               <JobsTable
-                jobs={jobs}
+                jobs={viewJobs}
                 monthFilter={monthFilter}
                 setMonthFilter={setMonthFilter}
                 onSelectJobNo={(jobNo) => setSelectedJobNo(jobNo)}
                 initialOverdueOnly={jobsOverdueOnly}
+                initialCompletedDay={jobsCompletedDay}
                 highlightedJobNo={highlightedJobNo}
               />
             )}
 
+          {/* หน้าที่รอข้อมูลชุดที่โหลดทีหลัง (เที่ยวรถ) */}
+          {deferred.waitingFor(page) && <TableSkeleton />}
+
           {/* VIEW 3: INLAND TRANSPORT FLEET */}
-          {page === "transport" && (
+          {page === "transport" && !deferred.waitingFor(page) && (
             <TransportTable
               transport={transport}
               onSelectJobNo={(jobNo) => setSelectedJobNo(jobNo)}
@@ -559,20 +597,22 @@ export default function DashboardClient({
               เมื่อฐานข้อมูลกลับมาแล้วให้โหลดหน้านี้ใหม่
             </div>
           )}
-          {page === "upload" && !dbError && (
+          {page === "upload" && !dbError && !deferred.waitingFor(page) && (
             <StagingUploadView
               jobs={jobs}
               transport={transport}
-              onApplyUpload={(updatedJobs, summaryText) => {
+              onApplyUpload={(updatedJobs, summaryText, keepPage) => {
                 setJobs(updatedJobs);
-                setPage("overview");
+                if (!keepPage) setPage("overview");
                 showToast(summaryText);
               }}
-              onApplyTransportUpload={(updatedTransport, summaryText) => {
+              onApplyTransportUpload={(updatedTransport, summaryText, keepPage) => {
                 setTransport(updatedTransport);
-                setPage("transport");
+                if (!keepPage) setPage("transport");
                 showToast(summaryText);
               }}
+              freight={freight}
+              onFreightChange={setFreight}
               onApplyFinanceUpload={(updatedFinance) => {
                 setFinance(updatedFinance);
               }}

@@ -15,17 +15,18 @@
  * ============================================================================
  */
 
-import React, { useState, useMemo } from "react";
-import { Search } from "lucide-react";
+import React, { useState, useMemo, useRef, useEffect } from "react";
+import { Search, ChevronDown, Check, X, Layers } from "lucide-react";
 import ColumnFilter, { FilterDateRange, FilterOptions, FilterText } from "./ColumnFilter";
 import { TransportRecord } from "@/types/dashboard";
-import { fmtNum, classifyContainer, tripStage } from "@/lib/dashboard-helpers";
-
-const TRIP_STATUS = [
-  { key: "Control", label: "กำลังวิ่ง" },
-  { key: "Completed", label: "ส่งมอบแล้ว" },
-  { key: "Cancelled", label: "ยกเลิก" },
-];
+import {
+  fmtNum,
+  classifyContainer,
+  MONTH_FILTER_OPTIONS,
+  transportStatus,
+  transportDeliveryDate,
+  TransportStatus,
+} from "@/lib/dashboard-helpers";
 
 /**
  * แยกองค์ประกอบรหัสเที่ยวรถ เช่น "TS26110012" -> { year: 26, month: 11, seq: 12 }
@@ -43,6 +44,35 @@ function parseTripNo(tsNo: string | undefined) {
     raw,
   };
 }
+
+/**
+ * ดึงรหัสเดือน (YYYY-MM) จากเที่ยวรถ (ยึดจากรหัส TSYYMMxxxx เป็นหลัก หรือวันที่ส่งมอบ/รับตู้)
+ */
+function getTripMonth(r: TransportRecord): string | null {
+  const p = parseTripNo(r.transportNo || r.tripNo);
+  if (p.year >= 20 && p.month >= 1 && p.month <= 12) {
+    return `20${String(p.year).padStart(2, "0")}-${String(p.month).padStart(2, "0")}`;
+  }
+  const d = String(r.deliver || r.deliverDate || r.pickupDate || "").trim();
+  if (/^\d{4}-\d{2}/.test(d)) return d.slice(0, 7);
+  return null;
+}
+
+const TRIP_STATUS: { key: TransportStatus; label: string }[] = [
+  { key: "Booking", label: "Booking · ก่อนวันส่ง" },
+  { key: "Control", label: "Control · ถึงวันส่ง" },
+  { key: "Complete", label: "Complete · ออก INV แล้ว" },
+  { key: "Cancelled", label: "ยกเลิก" },
+];
+
+const STATUS_STYLE: Record<TransportStatus, { badge: string; dot: string }> = {
+  Booking: { badge: "bg-amber-50 text-amber-800 border-amber-200/80", dot: "bg-amber-500" },
+  Control: { badge: "bg-blue-50 text-blue-700 border-blue-200/80", dot: "bg-blue-600" },
+  Complete: { badge: "bg-emerald-50 text-emerald-800 border-emerald-200/80", dot: "bg-emerald-600" },
+  Cancelled: { badge: "bg-rose-50 text-rose-700 border-rose-200/80", dot: "bg-rose-600" },
+};
+
+const dash = <span className="text-slate-300 font-mono">—</span>;
 
 /* ============================================================================
  * PROPS INTERFACE
@@ -65,35 +95,105 @@ export default function TransportTable({
   const [transQ, setTransQ] = useState("");
   // แท็บประเภทตู้คอนเทนเนอร์ที่เลือก ("all", "40' HQ/HC", "40' DC", "20' DC", "รถบรรทุก 4/6 ล้อ")
   const [transBucket, setTransBucket] = useState("all");
+  // กรองตามเดือนแบบ Checklist (เลือกได้หลายเดือน; ว่าง = ทุกเดือน)
+  const [selectedMonths, setSelectedMonths] = useState<string[]>([]);
+  const [monthDropdownOpen, setMonthDropdownOpen] = useState(false);
+  const monthDropdownRef = useRef<HTMLDivElement>(null);
   // หน้าปัจจุบัน
   const [transPage, setTransPage] = useState(1);
   // ขนาดต่อหน้า (-1 หมายถึงแสดงทั้งหมด)
   const [transPageSize, setTransPageSize] = useState<number>(25);
-  // ตัวกรองจากหัวคอลัมน์: รหัสเที่ยวรถ, สถานะ (เลือกได้หลายค่า), ช่วงวันที่ส่งมอบ
+  // ตัวกรองจากหัวคอลัมน์: รหัสเที่ยวรถ, สถานะ, ช่วงวันที่ส่งมอบ
   const [tsFilter, setTsFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState<string[]>([]);
   const [deliver, setDeliver] = useState({ from: "", to: "" });
-  // ทิศทางการเรียงลำดับเที่ยวรถ ("desc" = ใหม่ไปเก่า ค่าเริ่มต้น | "asc" = เก่าไปใหม่)
-  const [sortBy, setSortBy] = useState<"newest" | "oldest" | "customer_asc" | "delivery_desc" | "delivery_asc">("newest");
+  // การเรียงลำดับ เลือกจากช่อง "เรียงตาม" (หัวคอลัมน์ใช้กรอง)
+  const [sortCol, setSortCol] = useState<"tsNo" | "deliverDate" | "customer">("tsNo");
+  const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
+
+  const hasActiveFilters =
+    Boolean(transQ.trim()) ||
+    transBucket !== "all" ||
+    selectedMonths.length > 0 ||
+    Boolean(tsFilter.trim()) ||
+    statusFilter.length > 0 ||
+    Boolean(deliver.from || deliver.to);
+
+  const clearAllFilters = () => {
+    setTransQ("");
+    setTransBucket("all");
+    setSelectedMonths([]);
+    setTsFilter("");
+    setStatusFilter([]);
+    setDeliver({ from: "", to: "" });
+    setTransPage(1);
+  };
+
+  useEffect(() => {
+    if (!monthDropdownOpen) return;
+    function handleOutside(e: MouseEvent) {
+      if (monthDropdownRef.current && !monthDropdownRef.current.contains(e.target as Node)) {
+        setMonthDropdownOpen(false);
+      }
+    }
+    function handleKey(e: KeyboardEvent) {
+      if (e.key === "Escape") setMonthDropdownOpen(false);
+    }
+    document.addEventListener("mousedown", handleOutside);
+    document.addEventListener("keydown", handleKey);
+    return () => {
+      document.removeEventListener("mousedown", handleOutside);
+      document.removeEventListener("keydown", handleKey);
+    };
+  }, [monthDropdownOpen]);
+
+  const toggleMonth = (key: string) => {
+    setSelectedMonths((prev) =>
+      prev.includes(key) ? prev.filter((m) => m !== key) : [...prev, key]
+    );
+    setTransPage(1);
+  };
+
+  const monthOptions = useMemo(() => {
+    let baseList = transport;
+    if (transBucket !== "all") {
+      const target = transBucket === "LCL โกดัง" ? "รถบรรทุก 4/6 ล้อ" : transBucket;
+      baseList = baseList.filter((r) => classifyContainer(r.container) === target);
+    }
+    const counts = new Map<string, number>();
+    for (const r of baseList) {
+      const m = getTripMonth(r);
+      if (m) counts.set(m, (counts.get(m) || 0) + 1);
+    }
+    return MONTH_FILTER_OPTIONS.filter((m) => m.key !== "all").map((m) => ({
+      ...m,
+      count: counts.get(m.key) || 0,
+    }));
+  }, [transport, transBucket]);
 
   /* ==========================================================================
    * 2. FILTERED TRANSPORT RECORDS (MEMOIZED)
-   * กรองข้อมูลเที่ยวรถตามแท็บขนาดตู้และคำค้นหา พร้อมเรียงลำดับใหม่ไปเก่า
+   * กรองข้อมูลเที่ยวรถตามเดือน แท็บขนาดตู้ และคำค้นหา พร้อมเรียงลำดับตามคอลัมน์ที่เลือก
    * ========================================================================== */
   // ทุกตัวกรองยกเว้นสถานะ (ใช้นับจำนวนในตัวกรองสถานะด้วย)
   const beforeStatus = useMemo(() => {
     const trimmedQ = transQ.trim();
     const low = trimmedQ.toLowerCase();
     const compactLow = low.replace(/\s+/g, "");
+    const mSet = selectedMonths.length > 0 ? new Set(selectedMonths) : null;
+
     const tsKey = tsFilter.replace(/\s+/g, "").toUpperCase();
 
     return transport.filter((r) => {
       // ตัวกรองหัวคอลัมน์: รหัสเที่ยวรถ และช่วงวันที่ส่งมอบ
       if (tsKey && !String(r.transportNo || r.tripNo || "").toUpperCase().includes(tsKey)) return false;
       if (deliver.from || deliver.to) {
-        const d = String(r.deliver || r.deliverDate || "").slice(0, 10);
+        const d = String(r.deliveryActualDate || "").slice(0, 10);
         if (!d || (deliver.from && d < deliver.from) || (deliver.to && d > deliver.to)) return false;
       }
+
+      // 2.0 กรองตามเดือน
+      if (mSet && !mSet.has(getTripMonth(r) || "")) return false;
 
       // 2.1 กรองตามประเภทตู้
       if (transBucket !== "all") {
@@ -107,6 +207,9 @@ export default function TransportTable({
           r.transportNo,
           r.tripNo,
           r.jobNo,
+          r.joinNo,
+          r.invoiceNo,
+          r.deliveryBy,
           r.customer,
           r.container,
           r.truckType,
@@ -130,50 +233,53 @@ export default function TransportTable({
       }
       return true;
     });
-  }, [transport, transBucket, transQ, tsFilter, deliver]);
+  }, [transport, selectedMonths, transBucket, transQ, tsFilter, deliver]);
 
   const statusOptions = useMemo(
-    () => TRIP_STATUS.map((s) => ({ ...s, count: beforeStatus.filter((r) => tripStage(r) === s.key).length })),
+    () => TRIP_STATUS.map((s) => ({ ...s, count: beforeStatus.filter((r) => transportStatus(r) === s.key).length })),
     [beforeStatus]
   );
 
   const filteredTransport = useMemo(() => {
     const list =
-      statusFilter.length > 0 ? beforeStatus.filter((r) => statusFilter.includes(tripStage(r))) : [...beforeStatus];
+      statusFilter.length > 0 ? beforeStatus.filter((r) => statusFilter.includes(transportStatus(r))) : [...beforeStatus];
 
-    if (sortBy === "customer_asc") {
-      list.sort((a, b) => {
-        const ca = (a.customer || "").trim();
-        const cb = (b.customer || "").trim();
-        if (!ca && !cb) return 0;
-        if (!ca) return 1;
-        if (!cb) return -1;
-        return ca.localeCompare(cb, "th");
-      });
-    } else if (sortBy === "delivery_desc" || sortBy === "delivery_asc") {
-      const dDir = sortBy === "delivery_asc" ? 1 : -1;
-      list.sort((a, b) => {
-        const da = a.deliverDate || "";
-        const db = b.deliverDate || "";
-        if (!da && !db) return 0;
-        if (!da) return 1;
-        if (!db) return -1;
-        return da.localeCompare(db) * dDir;
-      });
-    } else {
-      const dir = sortBy === "oldest" ? 1 : -1;
-      list.sort((a, b) => {
-        const pa = parseTripNo(a.transportNo || a.tripNo);
-        const pb = parseTripNo(b.transportNo || b.tripNo);
-        if (pa.year !== pb.year) return (pa.year - pb.year) * dir;
-        if (pa.month !== pb.month) return (pa.month - pb.month) * dir;
-        if (pa.seq !== pb.seq) return (pa.seq - pb.seq) * dir;
-        return pa.raw.localeCompare(pb.raw) * dir;
-      });
-    }
+    const dir = sortDir === "asc" ? 1 : -1;
+    const compareTripNo = (a: TransportRecord, b: TransportRecord, d: number) => {
+      const pa = parseTripNo(a.transportNo || a.tripNo);
+      const pb = parseTripNo(b.transportNo || b.tripNo);
+      if (pa.year !== pb.year) return (pa.year - pb.year) * d;
+      if (pa.month !== pb.month) return (pa.month - pb.month) * d;
+      if (pa.seq !== pb.seq) return (pa.seq - pb.seq) * d;
+      return pa.raw.localeCompare(pb.raw) * d;
+    };
+
+    list.sort((a, b) => {
+      if (sortCol === "deliverDate") {
+        const da = String(a.deliveryActualDate || transportDeliveryDate(a)).trim();
+        const db = String(b.deliveryActualDate || transportDeliveryDate(b)).trim();
+        if (da !== db) {
+          if (!da) return 1;
+          if (!db) return -1;
+          return da.localeCompare(db) * dir;
+        }
+        return compareTripNo(a, b, -1);
+      }
+      if (sortCol === "customer") {
+        const ca = String(a.customer || "").trim();
+        const cb = String(b.customer || "").trim();
+        if (ca !== cb) {
+          if (!ca || ca === "—") return 1;
+          if (!cb || cb === "—") return -1;
+          return ca.localeCompare(cb, "th") * dir;
+        }
+        return compareTripNo(a, b, -1);
+      }
+      return compareTripNo(a, b, dir);
+    });
 
     return list;
-  }, [beforeStatus, statusFilter, sortBy]);
+  }, [beforeStatus, statusFilter, sortCol, sortDir]);
 
   // คำนวณจำนวนหน้าทั้งหมด
   const transTotalPages =
@@ -188,21 +294,23 @@ export default function TransportTable({
     return filteredTransport.slice(start, start + transPageSize);
   }, [filteredTransport, transPage, transPageSize]);
 
-  // สรุปยอดตามขนาดตู้คอนเทนเนอร์สำหรับแสดงตัวเลขบนแท็บ
+  // สรุปยอดตามขนาดตู้คอนเทนเนอร์สำหรับแสดงตัวเลขบนแท็บ (ตามเดือนที่เลือก)
   const bucketCounts = useMemo(() => {
+    const mSet = selectedMonths.length > 0 ? new Set(selectedMonths) : null;
+    const base = mSet ? transport.filter((r) => mSet.has(getTripMonth(r) || "")) : transport;
     const counts: Record<string, number> = {
-      all: transport.length,
+      all: base.length,
       "40' HQ/HC": 0,
       "40' DC": 0,
       "20' DC": 0,
       "รถบรรทุก 4/6 ล้อ": 0,
     };
-    for (const r of transport) {
+    for (const r of base) {
       const b = classifyContainer(r.container);
       counts[b] = (counts[b] || 0) + 1;
     }
     return counts;
-  }, [transport]);
+  }, [transport, selectedMonths]);
 
   /* ==========================================================================
    * 3. RENDER UI
@@ -212,21 +320,21 @@ export default function TransportTable({
       {/* --------------------------------------------------------------------
        * TOOLBAR: ค้นหา และแท็บประเภทตู้คอนเทนเนอร์
        * -------------------------------------------------------------------- */}
-      <div className="p-4 border-b border-slate-200/80 flex flex-wrap items-center justify-between gap-3 bg-[#fafbfc]">
+      <div className="p-4 border-b border-slate-200/80 flex flex-wrap items-center justify-between gap-3 bg-[#f8f7f5]">
         <div className="flex flex-wrap items-center gap-3">
           {/* ช่องค้นหาด่วน */}
           <div className="relative w-full sm:w-[260px]">
-            <Search className="w-3.5 h-3.5 text-[#57534e] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="search"
-              aria-label="ค้นหาตาม TS No, Job No หรือชื่อลูกค้า"
+              aria-label="ค้นหาตาม Job No, Join No, Inv No หรือชื่อลูกค้า"
               value={transQ}
               onChange={(e) => {
                 setTransQ(e.target.value);
                 setTransPage(1);
               }}
-              placeholder="ค้นหา TS NO, Job No, ลูกค้า..."
-              className="w-full h-9 pl-8 pr-3 rounded-lg border border-slate-200 bg-white text-xs text-slate-900 placeholder:text-[#57534e] outline-none focus:border-[#1c1917] focus:ring-2 focus:ring-[#1c1917]/10 transition-[border-color,box-shadow] duration-150"
+              placeholder="ค้นหา Job No, Join No, Inv No, ลูกค้า..."
+              className="w-full h-9 pl-8 pr-3 rounded-lg border border-slate-200 bg-white text-xs text-slate-900 placeholder:text-slate-400 outline-none focus:border-[#9a3412] focus:ring-2 focus:ring-[#9a3412]/10 transition-[border-color,box-shadow] duration-150"
             />
           </div>
 
@@ -266,60 +374,209 @@ export default function TransportTable({
               );
             })}
           </div>
-        </div>
 
-        {/* Dropdown เรียงลำดับ + ปุ่มล้างตัวกรอง + สรุปจำนวน */}
-        <div className="flex flex-wrap items-center gap-2.5">
-          <label className="inline-flex items-center gap-1.5 text-xs font-medium text-[#44403c]">
-            <span>เรียงตาม:</span>
-            <select
-              value={sortBy}
-              onChange={(e) => {
-                setSortBy(e.target.value as "newest" | "oldest" | "customer_asc" | "delivery_desc" | "delivery_asc");
-                setTransPage(1);
-              }}
-              aria-label="เรียงลำดับเที่ยวรถ"
-              className="h-9 px-2.5 rounded-lg border border-[#d6d3d1] bg-white text-xs font-semibold text-[#1c1917] focus:border-[#ea580c] focus:ring-1 focus:ring-[#ea580c] outline-none cursor-pointer"
-            >
-              <option value="newest">ใหม่สุดก่อน (TS NO)</option>
-              <option value="oldest">เก่าสุดก่อน (TS NO)</option>
-              <option value="customer_asc">ชื่อลูกค้า (A-Z / ก-ฮ)</option>
-              <option value="delivery_desc">วันที่ส่งมอบล่าสุดก่อน</option>
-              <option value="delivery_asc">วันที่ส่งมอบเก่าสุดก่อน</option>
-            </select>
-          </label>
-          {(transQ || transBucket !== "all" || tsFilter.trim() || statusFilter.length > 0 || deliver.from || deliver.to) && (
+          {/* ดรอปดาวน์เลือกเดือนแบบ Checklist (เลือกได้หลายเดือน) */}
+          <div className="relative" ref={monthDropdownRef}>
             <button
               type="button"
-              onClick={() => {
-                setTransQ("");
-                setTransBucket("all");
-                setTsFilter("");
-                setStatusFilter([]);
-                setDeliver({ from: "", to: "" });
-                setTransPage(1);
-              }}
-              className="inline-flex items-center gap-1 h-9 px-2.5 rounded-lg border border-[#fed7aa] bg-[#fff7ed] hover:bg-[#ffedd5] text-xs font-semibold text-[#9a3412] cursor-pointer transition-colors"
+              onClick={() => setMonthDropdownOpen((v) => !v)}
+              aria-expanded={monthDropdownOpen}
+              aria-haspopup="listbox"
+              aria-label="กรองเที่ยวรถตามเดือน (เลือกได้หลายเดือน)"
+              className={`h-9 px-3 rounded-lg border text-xs font-semibold outline-none inline-flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                selectedMonths.length > 0
+                  ? "border-[#0284c7] bg-[#f0f9ff] text-[#0369a1] ring-1 ring-[#0284c7]"
+                  : "border-slate-200 bg-white text-[#9a3412] hover:border-slate-300"
+              }`}
             >
+              <span className="truncate max-w-[180px]">
+                {selectedMonths.length === 0
+                  ? "ทุกเดือน (All 12 Months)"
+                  : selectedMonths.length <= 2
+                  ? selectedMonths
+                      .map((k) => MONTH_FILTER_OPTIONS.find((m) => m.key === k)?.label || k)
+                      .join(", ")
+                  : `เลือกแล้ว ${selectedMonths.length} เดือน`}
+              </span>
+              <ChevronDown
+                className={`w-3.5 h-3.5 shrink-0 transition-transform duration-150 ${
+                  monthDropdownOpen ? "rotate-180" : ""
+                }`}
+              />
+            </button>
+
+            {monthDropdownOpen && (
+              <div className="absolute left-0 top-full mt-1.5 z-50 w-[300px] max-w-[90vw] rounded-lg border border-slate-200 bg-white shadow-xl overflow-hidden">
+                <div className="px-3 py-2 border-b border-slate-100 bg-slate-50/70 flex items-center justify-between text-[11px]">
+                  <span className="text-slate-500 font-medium">
+                    เลือกได้หลายเดือน ({selectedMonths.length}/{monthOptions.length})
+                  </span>
+                  {selectedMonths.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedMonths([]);
+                        setTransPage(1);
+                      }}
+                      className="text-[#0284c7] hover:underline font-semibold cursor-pointer"
+                    >
+                      ทุกเดือน
+                    </button>
+                  )}
+                </div>
+
+                <div
+                  className="grid grid-cols-2 gap-1 p-2"
+                  role="listbox"
+                  aria-multiselectable="true"
+                >
+                  {monthOptions.map((m) => {
+                    const checked = selectedMonths.includes(m.key);
+                    return (
+                      <button
+                        key={m.key}
+                        type="button"
+                        role="option"
+                        aria-selected={checked}
+                        onClick={() => toggleMonth(m.key)}
+                        className={`flex items-center justify-between gap-1.5 px-2.5 py-2 rounded-md text-xs text-left cursor-pointer select-none border transition-colors ${
+                          checked
+                            ? "bg-[#f0f9ff] border-[#bae6fd] text-[#0369a1] font-semibold"
+                            : "border-transparent text-slate-700 hover:bg-slate-50"
+                        }`}
+                      >
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span
+                            className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 transition-colors ${
+                              checked
+                                ? "bg-[#0284c7] border-[#0284c7] text-white"
+                                : "border-slate-300 bg-white"
+                            }`}
+                          >
+                            {checked && <Check className="w-3 h-3 stroke-[2.5]" />}
+                          </span>
+                          <span className="truncate">{m.label}</span>
+                        </div>
+                        <span className="font-mono text-[11px] text-slate-400 tabular-nums shrink-0">
+                          {m.count}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* ปุ่มล้างตัวกรอง (1 คลิก) */}
+          {hasActiveFilters && (
+            <button
+              type="button"
+              onClick={clearAllFilters}
+              className="h-9 px-3 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
               <span>ล้างตัวกรอง</span>
             </button>
           )}
-          <span className="text-xs font-medium text-[#44403c] whitespace-nowrap">
-            พบ <strong className="text-[#1c1917] num font-bold">{fmtNum(filteredTransport.length)}</strong> เที่ยวรถ
+        </div>
+
+        {/* Dropdown เลือกเรียงลำดับ & สรุปจำนวนรายการที่พบ */}
+        <div className="flex flex-wrap items-center gap-2.5 ml-auto">
+          <div className="flex items-center gap-1.5 text-xs">
+            <span className="text-slate-500 font-medium">เรียงตาม:</span>
+            <select
+              aria-label="เรียงลำดับรายการเที่ยวรถ"
+              value={`${sortCol}_${sortDir}`}
+              onChange={(e) => {
+                const [col, dir] = e.target.value.split("_") as [
+                  "tsNo" | "deliverDate" | "customer",
+                  "asc" | "desc"
+                ];
+                setSortCol(col);
+                setSortDir(dir);
+                setTransPage(1);
+              }}
+              className="h-9 px-2.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-[#9a3412] outline-none focus:border-[#ea580c] focus:ring-1 focus:ring-[#ea580c] cursor-pointer"
+            >
+              <option value="tsNo_desc">ใหม่สุดก่อน (Job No)</option>
+              <option value="tsNo_asc">เก่าสุดก่อน (Job No)</option>
+              <option value="customer_asc">ชื่อลูกค้า (A-Z / ก-ฮ)</option>
+              <option value="deliverDate_desc">วันที่ส่งมอบล่าสุดก่อน</option>
+              <option value="deliverDate_asc">วันที่ส่งมอบเก่าสุดก่อน</option>
+            </select>
+          </div>
+
+          <span className="text-xs font-medium text-slate-500 whitespace-nowrap">
+            พบ <strong className="text-slate-900 num font-bold">{fmtNum(filteredTransport.length)}</strong> เที่ยวรถ
           </span>
         </div>
+      </div>
+
+      {/* --------------------------------------------------------------------
+       * STATUS FILTER BAR: ตัวกรองด่วนตามสถานะเที่ยวรถ พร้อมจำนวน
+       * -------------------------------------------------------------------- */}
+      <div className="px-4 py-2.5 bg-[#f8f7f5] border-b border-[#e7e5e4] flex flex-wrap items-center gap-2 text-xs">
+        <span className="font-semibold text-[#9a3412] flex items-center gap-1.5 mr-1 select-none">
+          <Layers className="w-3.5 h-3.5 text-[#9a3412]" />
+          <span>สถานะ:</span>
+        </span>
+        <button
+          type="button"
+          onClick={() => {
+            setStatusFilter([]);
+            setTransPage(1);
+          }}
+          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border transition-[background-color,border-color,color,box-shadow] duration-150 ease-out text-xs font-medium cursor-pointer ${
+            statusFilter.length === 0
+              ? "bg-[#1c1917] border-[#1c1917] text-white shadow-sm font-semibold"
+              : "bg-white border-[#e7e5e4] text-[#44403c] hover:bg-slate-100 hover:text-[#1c1917]"
+          }`}
+        >
+          <span>ทั้งหมด</span>
+          <span
+            className={`px-1.5 text-[11px] rounded-md font-mono font-semibold ${
+              statusFilter.length === 0 ? "bg-white/20 text-white" : "bg-slate-100 text-[#44403c]"
+            }`}
+          >
+            {fmtNum(beforeStatus.length)}
+          </span>
+        </button>
+        {statusOptions.map((s) => {
+          const isActive = statusFilter.length === 1 && statusFilter[0] === s.key;
+          const style = STATUS_STYLE[s.key];
+          return (
+            <button
+              key={s.key}
+              type="button"
+              title={`${s.label} (คลิกเพื่อกรอง / คลิกซ้ำเพื่อยกเลิก)`}
+              onClick={() => {
+                setStatusFilter(isActive ? [] : [s.key]);
+                setTransPage(1);
+              }}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border transition-[background-color,border-color,color,box-shadow] duration-150 ease-out text-xs font-medium cursor-pointer ${
+                isActive ? `${style.badge} shadow-sm font-semibold ring-1 ring-current` : `${style.badge} hover:shadow-sm`
+              }`}
+            >
+              <span className={`w-1.5 h-1.5 rounded-full ${style.dot}`} />
+              <span>{s.key}</span>
+              <span className="px-1.5 text-[11px] rounded-md font-mono font-semibold bg-white/70">{fmtNum(s.count)}</span>
+            </button>
+          );
+        })}
       </div>
 
       {/* --------------------------------------------------------------------
        * TABLE: รายการเที่ยวรถในตารางเดินรถ
        * -------------------------------------------------------------------- */}
       <div className="table-scroll">
-        <table className="w-full text-left border-collapse min-w-[1080px]">
+        <table className="w-full text-left border-collapse min-w-[1420px]">
           <thead>
-            <tr className="bg-[#f4f2ee] border-b border-[#e7e5e4] text-xs font-bold text-[#1c1917]">
+            <tr className="bg-[#f4f2ee] border-b border-slate-200 text-[12px] font-bold text-slate-700 whitespace-nowrap">
+              <th className="py-3.5 pl-4 pr-1 w-10 text-right text-slate-400">#</th>
               <th className="py-3.5 px-4">
                 <ColumnFilter
-                  label="รหัสเที่ยวรถ (TS NO)"
+                  label="Job No."
                   active={Boolean(tsFilter.trim())}
                   onClear={() => {
                     setTsFilter("");
@@ -332,36 +589,19 @@ export default function TransportTable({
                       setTsFilter(v);
                       setTransPage(1);
                     }}
-                    placeholder="รหัสเที่ยวรถ เช่น TS2611"
+                    placeholder="เลข Job เช่น TS2611"
                   />
                 </ColumnFilter>
               </th>
-              <th className="py-3.5 px-3">Job No ที่ผูก</th>
-              <th className="py-3.5 px-4">ลูกค้า &amp; เส้นทาง</th>
-              <th className="py-3.5 px-3">ประเภทตู้ / รถ</th>
-              <th className="py-3.5 px-3">ผู้ให้บริการ / คนขับ / ทะเบียน</th>
+              <th className="py-3.5 px-3">Join No.</th>
+              <th className="py-3.5 px-3">Customer</th>
+              <th className="py-3.5 px-3">From</th>
+              <th className="py-3.5 px-3">To</th>
+              <th className="py-3.5 px-3">Delivery By</th>
+              <th className="py-3.5 px-3">รถ</th>
               <th className="py-3.5 px-3">
                 <ColumnFilter
-                  label="สถานะ"
-                  active={statusFilter.length > 0}
-                  onClear={() => {
-                    setStatusFilter([]);
-                    setTransPage(1);
-                  }}
-                >
-                  <FilterOptions
-                    options={statusOptions}
-                    selected={statusFilter}
-                    onToggle={(k) => {
-                      setStatusFilter((prev) => (prev.includes(k) ? prev.filter((x) => x !== k) : [...prev, k]));
-                      setTransPage(1);
-                    }}
-                  />
-                </ColumnFilter>
-              </th>
-              <th className="py-3.5 px-3">
-                <ColumnFilter
-                  label="วันที่ส่งมอบ"
+                  label="Delivery Actually Date"
                   active={Boolean(deliver.from || deliver.to)}
                   onClear={() => {
                     setDeliver({ from: "", to: "" });
@@ -378,157 +618,161 @@ export default function TransportTable({
                   />
                 </ColumnFilter>
               </th>
-              <th className="py-3.5 px-4">POD / เอกสาร</th>
+              <th className="py-3.5 px-3">Inv No.</th>
+              <th className="py-3.5 px-3">
+                <ColumnFilter
+                  label="Status"
+                  active={statusFilter.length > 0}
+                  onClear={() => {
+                    setStatusFilter([]);
+                    setTransPage(1);
+                  }}
+                >
+                  <FilterOptions
+                    options={statusOptions}
+                    selected={statusFilter}
+                    onToggle={(k) => {
+                      setStatusFilter((p) => (p.includes(k) ? p.filter((x) => x !== k) : [...p, k]));
+                      setTransPage(1);
+                    }}
+                  />
+                </ColumnFilter>
+              </th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-[#e7e5e4] text-[13px] tabular-nums">
+          <tbody className="divide-y divide-slate-100 text-[13px] tabular-nums">
             {filteredTransport.length === 0 && (
               <tr>
-                <td colSpan={8} className="py-12 px-4 text-center text-slate-500">
+                <td colSpan={11} className="py-12 px-4 text-center text-slate-500">
                   ไม่พบเที่ยวรถที่ตรงกับตัวกรอง
                 </td>
               </tr>
             )}
-            {pagedTransport.map((r, idx) => (
-              <tr
-                key={`${r.transportNo || r.tripNo}-${idx}`}
-                className="hover:bg-[#fff7ed]/45 transition-colors"
-              >
-                {/* รหัสเที่ยวรถ */}
-                <td className="py-3 px-4 font-mono font-bold text-[#1c1917] whitespace-nowrap">
-                  {r.transportNo || r.tripNo || "—"}
-                </td>
+            {pagedTransport.map((r, idx) => {
+              const st = transportStatus(r);
+              const style = STATUS_STYLE[st];
+              const joinNo = r.joinNo || r.jobNo || "";
+              const planDate = transportDeliveryDate(r);
+              const deliveryBy = r.deliveryBy || r.transporter || "";
+              return (
+                <tr
+                  key={`${r.transportNo || r.tripNo}-${idx}`}
+                  className="hover:bg-slate-50/70 transition-colors"
+                >
+                  <td className="py-3 pl-4 pr-1 w-10 text-right text-[12px] text-slate-400 tabular-nums select-none">{(transPageSize === -1 ? 0 : (transPage - 1) * transPageSize) + idx + 1}</td>
+                  {/* Job No. (TS) */}
+                  <td className="py-3 px-4 font-mono font-bold text-[#9a3412] whitespace-nowrap">
+                    {r.transportNo || r.tripNo || "—"}
+                  </td>
 
-                {/* Job No หลัก */}
-                <td className="py-3 px-3 font-mono text-xs whitespace-nowrap">
-                  {r.jobNo ? (
-                    <button
-                      type="button"
-                      onClick={() => onSelectJobNo(r.jobNo!)}
-                      aria-label={`เปิดดูรายละเอียดงาน ${r.jobNo}`}
-                      className="px-2.5 py-0.5 rounded-md border border-[#fed7aa] bg-[#fff7ed] hover:bg-[#ea580c] hover:border-[#ea580c] hover:text-white text-[#9a3412] font-mono text-xs font-semibold transition-[background-color,border-color,color] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ea580c] cursor-pointer"
-                    >
-                      {r.jobNo}
-                    </button>
-                  ) : (
-                    <span className="inline-flex items-center text-[#57534e] font-mono text-[11px] bg-slate-50 border border-slate-200/60 px-2 py-0.5 rounded-md">
-                      — เที่ยวรถอิสระ
-                    </span>
-                  )}
-                </td>
+                  {/* Join No. — เปิด Job หลักได้ถ้าผูกกับงานในระบบ */}
+                  <td className="py-3 px-3 font-mono text-xs whitespace-nowrap">
+                    {r.jobNo ? (
+                      <button
+                        type="button"
+                        onClick={() => onSelectJobNo(r.jobNo!)}
+                        aria-label={`เปิดดูรายละเอียดงาน ${r.jobNo}`}
+                        className="px-2.5 py-0.5 rounded-md border border-[#fed7aa] bg-[#fff7ed] hover:bg-[#ea580c] hover:border-[#ea580c] hover:text-white text-[#c2410c] font-mono text-xs font-semibold transition-[background-color,border-color,color] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ea580c] cursor-pointer"
+                      >
+                        {joinNo}
+                      </button>
+                    ) : joinNo ? (
+                      <span className="text-slate-600">{joinNo}</span>
+                    ) : (
+                      dash
+                    )}
+                  </td>
 
-                {/* ลูกค้า & เส้นทาง */}
-                <td className="py-2.5 px-4 max-w-[280px]">
-                  <div className="text-slate-900 font-semibold truncate">
-                    {r.customer || "—"}
-                  </div>
-                  {(r.pickupLocation || r.deliveryLocation) && (
-                    <div
-                      className="text-[11px] text-slate-500 truncate flex items-center gap-1.5 font-mono mt-0.5"
-                      title={`${r.pickupLocation || ''} → ${r.deliveryLocation || ''}${r.returnDepot ? ` (คืนตู้: ${r.returnDepot})` : ''}`}
-                    >
-                      <span className="truncate max-w-[110px] text-slate-700">{r.pickupLocation || 'ต้นทาง'}</span>
-                      <span className="text-[#ea580c] font-sans font-bold">→</span>
-                      <span className="text-[#1c1917] font-semibold truncate max-w-[130px]">{r.deliveryLocation || 'ปลายทาง'}</span>
-                      {r.returnDepot && (
-                        <span className="text-[10px] text-[#57534e] font-sans ml-0.5">· คืนตู้ {r.returnDepot}</span>
-                      )}
+                  {/* Customer */}
+                  <td className="py-3 px-3 max-w-[240px]">
+                    <div className="text-slate-900 font-semibold truncate" title={r.customer || ""}>
+                      {r.customer || "—"}
                     </div>
-                  )}
-                </td>
+                  </td>
 
-                {/* ขนาดตู้ / รถ */}
-                <td className="py-3 px-3 whitespace-nowrap">
-                  {r.container || r.truckType ? (
-                    <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11.5px] font-mono font-medium bg-slate-100 text-slate-800 border border-slate-200/70">
-                      {r.container || r.truckType}
-                    </span>
-                  ) : (
-                    <span className="text-slate-300 font-mono">—</span>
-                  )}
-                </td>
-
-                {/* ผู้ให้บริการ / คนขับ / ทะเบียน */}
-                <td className="py-2.5 px-3 max-w-[220px]">
-                  {r.transporter || r.driverName || r.driver || r.plateNo ? (
-                    <div className="flex flex-col gap-0.5">
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        {r.transporter && (
-                          <span className="px-1.5 py-0.2 rounded bg-amber-50 text-amber-800 border border-amber-200 text-[10.5px] font-semibold">
-                            {r.transporter}
-                          </span>
-                        )}
-                        {(r.driverName || r.driver) && (
-                          <span className="text-xs font-medium text-slate-800 truncate">
-                            {r.driverName || r.driver}
-                          </span>
-                        )}
-                      </div>
-                      {r.plateNo && (
-                        <span className="text-[11px] font-mono text-slate-500 truncate" title={r.plateNo}>
-                          ทะเบียน: {r.plateNo}
-                        </span>
-                      )}
+                  {/* From */}
+                  <td className="py-3 px-3 max-w-[180px] text-xs text-slate-700">
+                    <div className="truncate" title={r.pickupLocation || ""}>
+                      {r.pickupLocation || dash}
                     </div>
-                  ) : (
-                    <span className="text-slate-300 font-mono text-xs">—</span>
-                  )}
-                </td>
+                  </td>
 
-                {/* สถานะ */}
-                <td className="py-3 px-3 whitespace-nowrap">
-                  <span
-                    className={`inline-flex items-center gap-1.5 text-[11.5px] font-semibold px-2.5 py-0.5 rounded-full border ${
-                      (r.status || "").toLowerCase().includes("complete") ||
-                      (r.status || "").toLowerCase().includes("เสร็จ") ||
-                      (r.status || "").toLowerCase().includes("ส่งมอบ")
-                        ? "bg-emerald-50 text-emerald-800 border-emerald-200/80"
-                        : (r.status || "").toLowerCase().includes("ยกเลิก")
-                        ? "bg-rose-50 text-rose-700 border-rose-200/80"
-                        : "bg-blue-50 text-blue-700 border-blue-200/80"
-                    }`}
-                  >
+                  {/* To */}
+                  <td className="py-3 px-3 max-w-[200px] text-xs text-[#9a3412] font-medium">
+                    <div className="truncate" title={r.deliveryLocation || ""}>
+                      {r.deliveryLocation || dash}
+                    </div>
+                  </td>
+
+                  {/* Delivery By */}
+                  <td className="py-3 px-3 max-w-[160px] text-xs">
+                    {deliveryBy ? (
+                      <span
+                        className="inline-block max-w-full truncate px-1.5 py-0.5 rounded bg-slate-50 text-slate-700 border border-slate-200 font-semibold"
+                        title={deliveryBy}
+                      >
+                        {deliveryBy}
+                      </span>
+                    ) : (
+                      dash
+                    )}
+                  </td>
+
+                  {/* รถ: ขนาด/ประเภทรถ + ทะเบียน */}
+                  <td className="py-3 px-3 max-w-[170px] text-xs">
+                    {r.truckType || r.plateNo ? (
+                      <>
+                        <div className="truncate font-semibold text-slate-800" title={r.truckType || ""}>
+                          {r.truckType || dash}
+                        </div>
+                        {r.plateNo && (
+                          <div className="truncate text-[11px] text-slate-500" title={r.plateNo}>
+                            ทะเบียน {r.plateNo}
+                          </div>
+                        )}
+                      </>
+                    ) : (
+                      dash
+                    )}
+                  </td>
+
+                  {/* Delivery Actually Date */}
+                  <td className="py-3 px-3 font-mono text-xs text-slate-700 whitespace-nowrap">
+                    {r.deliveryActualDate || dash}
+                  </td>
+
+                  {/* Inv No. */}
+                  <td className="py-3 px-3 font-mono text-xs whitespace-nowrap max-w-[180px]">
+                    {r.invoiceNo ? (
+                      <span className="block truncate text-emerald-800 font-semibold" title={r.invoiceNo}>
+                        {r.invoiceNo}
+                      </span>
+                    ) : (
+                      dash
+                    )}
+                  </td>
+
+                  {/* Status: Booking / Control / Complete */}
+                  <td className="py-3 px-3 whitespace-nowrap">
                     <span
-                      className={`w-1.5 h-1.5 rounded-full ${
-                        (r.status || "").toLowerCase().includes("complete") ||
-                        (r.status || "").toLowerCase().includes("เสร็จ") ||
-                        (r.status || "").toLowerCase().includes("ส่งมอบ")
-                          ? "bg-emerald-600"
-                          : (r.status || "").toLowerCase().includes("ยกเลิก")
-                          ? "bg-rose-600"
-                          : "bg-blue-600"
-                      }`}
-                    />
-                    <span>{r.status || "กำลังดำเนินงาน"}</span>
-                  </span>
-                </td>
-
-                {/* วันที่ส่งมอบ */}
-                <td className="py-3 px-3 font-mono text-xs text-slate-700 whitespace-nowrap">
-                  {r.deliver || r.deliverDate || <span className="text-slate-300 font-mono">—</span>}
-                </td>
-
-                {/* POD / สถานะเอกสาร */}
-                <td className="py-3 px-4 text-xs max-w-[240px]">
-                  {r.pod ? (
-                    <span
-                      className={`inline-block px-2 py-0.5 rounded border text-[11px] font-medium truncate max-w-full ${
-                        r.pod.includes("ยกเลิก")
-                          ? "bg-rose-50 text-rose-700 border-rose-200"
-                          : r.pod.includes("ส่ง") || r.pod.includes("แล้ว") || r.pod.includes("POD")
-                          ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                          : "bg-slate-50 text-slate-600 border-slate-200"
-                      }`}
-                      title={r.pod}
+                      className={`inline-flex items-center gap-1.5 text-[11.5px] font-semibold px-2.5 py-0.5 rounded-full border ${style.badge}`}
+                      title={
+                        st === "Complete"
+                          ? `ออกใบแจ้งหนี้แล้ว: ${r.invoiceNo}`
+                          : st === "Cancelled"
+                          ? "ยกเลิก"
+                          : planDate
+                          ? `วันส่ง (Delivery Request Date): ${planDate}`
+                          : "ยังไม่มีวันส่ง"
+                      }
                     >
-                      {r.pod}
+                      <span className={`w-1.5 h-1.5 rounded-full ${style.dot}`} />
+                      <span>{st}</span>
                     </span>
-                  ) : (
-                    <span className="text-slate-300 font-mono text-xs">—</span>
-                  )}
-                </td>
-              </tr>
-            ))}
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>
@@ -546,7 +790,7 @@ export default function TransportTable({
               setTransPageSize(Number(e.target.value));
               setTransPage(1);
             }}
-            className="h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-800 outline-none focus:border-[#1c1917] focus:ring-1 focus:ring-[#1c1917] transition-[border-color,box-shadow]"
+            className="h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-800 outline-none focus:border-[#9a3412] focus:ring-1 focus:ring-[#9a3412] transition-[border-color,box-shadow]"
           >
             <option value={25}>25 รายการ</option>
             <option value={50}>50 รายการ</option>
@@ -565,7 +809,7 @@ export default function TransportTable({
               aria-label="หน้าก่อนหน้า"
               disabled={transPage <= 1}
               onClick={() => setTransPage((p) => Math.max(1, p - 1))}
-              className="px-3 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed text-xs font-medium text-slate-700 transition-[background-color,border-color] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1c1917] cursor-pointer"
+              className="px-3 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed text-xs font-medium text-slate-700 transition-[background-color,border-color] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9a3412] cursor-pointer"
             >
               ก่อนหน้า
             </button>
@@ -574,7 +818,7 @@ export default function TransportTable({
               aria-label="หน้าถัดไป"
               disabled={transPage >= transTotalPages}
               onClick={() => setTransPage((p) => p + 1)}
-              className="px-3 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed text-xs font-medium text-slate-700 transition-[background-color,border-color] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1c1917] cursor-pointer"
+              className="px-3 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed text-xs font-medium text-slate-700 transition-[background-color,border-color] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9a3412] cursor-pointer"
             >
               ถัดไป
             </button>

@@ -100,7 +100,7 @@ export function StagingJobsTable({
   return (
     <section className="bg-white rounded-[12px] border border-slate-200/90 shadow-[0_1px_3px_rgba(0,0,0,0.05)] overflow-hidden">
       {/* Header Toolbar */}
-      <div className="p-4 border-b border-slate-200/80 flex flex-wrap items-center justify-between gap-3 bg-[#fafbfc]">
+      <div className="p-4 border-b border-slate-200/80 flex flex-wrap items-center justify-between gap-3 bg-[#f8f7f5]">
         <div className="flex items-center gap-2.5">
           <div className="p-1.5 rounded-lg bg-sky-50 text-[#9a3412] border border-sky-200/70">
             <FileSpreadsheet className="w-4 h-4" />
@@ -369,7 +369,7 @@ export function StagingJobsTable({
                     isEditing
                       ? "bg-[#fff8f2] border-y-2 border-[#ea580c]/50 transition-colors"
                       : selectedIds.has(r.id)
-                      ? "hover:bg-[#f8fafc] transition-colors"
+                      ? "hover:bg-[#f8f7f5] transition-colors"
                       : "opacity-60 bg-slate-50/50 hover:bg-slate-100/50 transition-colors"
                   }
                 >
@@ -855,8 +855,9 @@ export function StagingJobsTable({
                         <button
                           type="button"
                           onClick={() => handleDeleteRow(r.id)}
-                          className="p-1 rounded-[5px] border border-[#d6d3d1] bg-white hover:bg-red-50 text-[#57534e] hover:text-red-600 transition-colors cursor-pointer"
+                          className="p-1 rounded-[5px] border border-[#d6d3d1] bg-white hover:bg-red-50 text-[#57534e] hover:text-red-600 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500"
                           title="ลบแถวนี้ออกจาก Staging"
+                          aria-label="ลบแถวนี้ออกจาก Staging"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -871,7 +872,7 @@ export function StagingJobsTable({
       </div>
 
       {/* Table Pagination Footer */}
-      <div className="p-3.5 border-t border-[#e7e5e4] bg-[#f8fafc] flex flex-wrap items-center justify-between gap-3 text-xs text-[#44403c]">
+      <div className="p-3.5 border-t border-[#e7e5e4] bg-[#f8f7f5] flex flex-wrap items-center justify-between gap-3 text-xs text-[#44403c]">
         <div className="flex items-center gap-2">
           <span>
             แสดง <b>{pagedStaging.length}</b> จาก <b>{fmtNum(filteredStaging.length)}</b> รายการ

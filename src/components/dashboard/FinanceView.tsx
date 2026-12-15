@@ -382,7 +382,7 @@ export default function FinanceView({ jobs, finance, onSelectJobNo }: FinanceVie
               ...(serviceCounts.get("ไม่ระบุประเภท")
                 ? [{ key: "ไม่ระบุประเภท", label: "ไม่ระบุ", color: "#78716c", count: serviceCounts.get("ไม่ระบุประเภท") || 0 }]
                 : []),
-              { key: "all", label: "งานชิปเมนต์รวม", color: "#a8a29e", count: searched.length },
+              { key: "all", label: "งานชิปเมนท์รวม", color: "#a8a29e", count: searched.length },
             ].map((c) => {
               const active = serviceFilter === c.key;
               return (

@@ -111,6 +111,18 @@ export interface TransportRecord {
   deliverDate?: string | null;
   pod?: string;
   sourceRow?: number;
+  /** Join No. จากรายงาน Transport (อาจเป็นเลข Job หลัก เช่น SHAI..., SE... หรือ TS เดียวกัน) */
+  joinNo?: string;
+  /** Delivery By (ผู้รับขนส่ง/บริษัทรถ) */
+  deliveryBy?: string;
+  /** Delivery Request Date (วันส่งตามแผน) */
+  deliveryRequestDate?: string | null;
+  /** Delivery Actually Date */
+  deliveryActualDate?: string | null;
+  /** Inv No. (IV/INV...) — มีแล้วถือว่างาน Complete (เมื่อยังไม่มีสถานะ ERP) */
+  invoiceNo?: string;
+  /** สถานะใน ERP จาก JOB SUBMITTED SUMMARY แผนก TRUCK (.pdf) เช่น "Job Complete" — ใช้ก่อนกฎ INV / วันส่ง */
+  erpStatus?: string;
 }
 
 export interface QualityReport {

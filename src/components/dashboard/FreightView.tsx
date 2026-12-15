@@ -135,7 +135,13 @@ export default function FreightView({ dataset, onDatasetChange, showToast, initi
   const fileRef = useRef<HTMLInputElement>(null);
 
   const months = useMemo(
-    () => Array.from(new Set(records.map((r) => r.jobDate.slice(0, 7)).filter(Boolean))).sort().reverse(),
+    () => {
+      // ใส่เดือนปัจจุบัน (เวลาไทย) เสมอ แม้ยังไม่มีงานเปิดในเดือนนั้น
+      const current = new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 7);
+      const set = new Set(records.map((r) => r.jobDate.slice(0, 7)).filter(Boolean));
+      set.add(current);
+      return Array.from(set).sort().reverse();
+    },
     [records]
   );
 
@@ -477,6 +483,7 @@ export default function FreightView({ dataset, onDatasetChange, showToast, initi
             <thead className="bg-[#f5f5f4] text-[11px] uppercase tracking-wide text-slate-500">
               <tr>
                 <th className="pl-4 pr-2 py-2.5 w-6" />
+                <th className="px-2 py-2.5 w-10 text-right font-semibold">#</th>
                 <Th>
                   <ColumnFilter
                     label="Job No"
@@ -548,12 +555,12 @@ export default function FreightView({ dataset, onDatasetChange, showToast, initi
             <tbody className="divide-y divide-[#e7e5e4] text-[12.5px] tabular-nums">
               {paged.length === 0 && (
                 <tr>
-                  <td colSpan={11} className="px-4 py-12 text-center text-slate-500 text-sm">
+                  <td colSpan={12} className="px-4 py-12 text-center text-slate-500 text-sm">
                     ไม่พบงานที่ตรงกับเงื่อนไข
                   </td>
                 </tr>
               )}
-              {paged.map((r) => {
+              {paged.map((r, i) => {
                 const open = expanded === r.jobNo;
                 const air = FREIGHT_MODE_META[r.mode].transport === "air";
                 const warns = freightWarnings(r);
@@ -570,11 +577,12 @@ export default function FreightView({ dataset, onDatasetChange, showToast, initi
                           setExpanded(open ? null : r.jobNo);
                         }
                       }}
-                      className={`cursor-pointer hover:bg-slate-50 focus:outline-none focus-visible:bg-slate-50 ${open ? "bg-slate-50" : ""}`}
+                      className={`cursor-pointer hover:bg-slate-50 focus-visible:outline-none focus-visible:bg-slate-50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#073766] ${open ? "bg-slate-50" : ""}`}
                     >
                       <td className="pl-4 pr-2 py-2.5 text-slate-400">
                         {open ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
                       </td>
+                      <td className="px-2 py-2.5 w-10 text-right text-[12px] text-slate-400 select-none">{(curPage - 1) * PAGE_SIZE + i + 1}</td>
                       <td className="px-2 py-2.5 whitespace-nowrap">
                         <span className={`inline-block mr-1.5 px-1.5 py-0.5 rounded border text-[10.5px] font-bold ${MODE_BADGE[r.mode]}`}>
                           {r.mode}
@@ -636,7 +644,7 @@ export default function FreightView({ dataset, onDatasetChange, showToast, initi
                     {open && (
                       <tr className="bg-slate-50/70">
                         <td />
-                        <td colSpan={10} className="px-2 pb-4 pt-1">
+                        <td colSpan={11} className="px-2 pb-4 pt-1">
                           <dl className="grid grid-cols-2 md:grid-cols-4 gap-x-6 gap-y-2 text-[12px]">
                             <Detail k="ประเภท" v={`${r.mode} · ${FREIGHT_MODE_META[r.mode].label}`} />
                             <Detail

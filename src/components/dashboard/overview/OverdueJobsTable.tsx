@@ -39,7 +39,7 @@ export function OverdueJobsTable({
         <div>
           <div className="flex items-center gap-2">
             <h2 className="text-[16px] font-bold text-[#1c1917]">
-              รายการงานที่ต้องเร่งติดตาม
+              รายการเกินกำหนด
             </h2>
             <span className="text-xs px-2.5 py-0.5 rounded-full font-mono font-bold bg-rose-50 text-rose-700 border border-rose-200">
               {fmtNum(stats.exceptions.length)} งาน
@@ -123,7 +123,7 @@ export function OverdueJobsTable({
                         onSelectJobNo(j.jobNo);
                       }
                     }}
-                    className="hover:bg-[#f8fafc] transition-colors cursor-pointer group"
+                    className="hover:bg-[#f8f7f5] transition-colors cursor-pointer group"
                   >
                     <td className="py-3 px-4 font-mono font-bold text-[#1c1917] group-hover:text-[#ea580c] whitespace-nowrap">
                       {j.jobNo}
