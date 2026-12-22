@@ -366,7 +366,7 @@ export default function FreightView({ dataset, onDatasetChange, showToast, initi
                 >
                   {t.label}
                   <span
-                    className={`px-1.5 rounded text-[10.5px] tabular-nums ${
+                    className={`px-1.5 rounded text-[11px] tabular-nums ${
                       active ? "bg-white/15 text-white" : "bg-white text-slate-500 border border-slate-200"
                     }`}
                   >
@@ -379,7 +379,7 @@ export default function FreightView({ dataset, onDatasetChange, showToast, initi
 
           <div className="flex flex-wrap items-center gap-2.5">
             <div className="relative w-full sm:w-[300px]">
-              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <Search className="w-3.5 h-3.5 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="search"
                 aria-label="ค้นหางาน Freight"
@@ -389,7 +389,7 @@ export default function FreightView({ dataset, onDatasetChange, showToast, initi
                   setPage(1);
                 }}
                 placeholder="ค้นหา Job, ลูกค้า, HAWB/HBL, เที่ยวบิน/เรือ, ท่า..."
-                className="w-full h-9 pl-8 pr-3 rounded-lg border border-slate-200 bg-white text-xs text-slate-900 placeholder:text-slate-400 outline-none focus:border-[#ea580c] focus:ring-2 focus:ring-[#ea580c]/10"
+                className="w-full h-9 pl-8 pr-3 rounded-lg border border-slate-200 bg-white text-xs text-slate-900 placeholder:text-slate-500 outline-none focus:border-[#ea580c] focus:ring-2 focus:ring-[#ea580c]/10"
               />
             </div>
             <select
@@ -480,7 +480,7 @@ export default function FreightView({ dataset, onDatasetChange, showToast, initi
         {/* TABLE */}
         <div className="table-scroll" style={{ ["--th-bg" as string]: "#f5f5f4" }}>
           <table className="w-full text-left border-collapse min-w-[1180px]">
-            <thead className="bg-[#f5f5f4] text-[11px] uppercase tracking-wide text-slate-500">
+            <thead className="bg-[#f5f5f4] text-[11px] uppercase tracking-wide text-slate-600">
               <tr>
                 <th className="pl-4 pr-2 py-2.5 w-6" />
                 <th className="px-2 py-2.5 w-10 text-right font-semibold">#</th>
@@ -579,12 +579,12 @@ export default function FreightView({ dataset, onDatasetChange, showToast, initi
                       }}
                       className={`cursor-pointer hover:bg-slate-50 focus-visible:outline-none focus-visible:bg-slate-50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#073766] ${open ? "bg-slate-50" : ""}`}
                     >
-                      <td className="pl-4 pr-2 py-2.5 text-slate-400">
+                      <td className="pl-4 pr-2 py-2.5 text-slate-500">
                         {open ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
                       </td>
-                      <td className="px-2 py-2.5 w-10 text-right text-[12px] text-slate-400 select-none">{(curPage - 1) * PAGE_SIZE + i + 1}</td>
+                      <td className="px-2 py-2.5 w-10 text-right text-[12px] text-slate-500 select-none">{(curPage - 1) * PAGE_SIZE + i + 1}</td>
                       <td className="px-2 py-2.5 whitespace-nowrap">
-                        <span className={`inline-block mr-1.5 px-1.5 py-0.5 rounded border text-[10.5px] font-bold ${MODE_BADGE[r.mode]}`}>
+                        <span className={`inline-block mr-1.5 px-1.5 py-0.5 rounded border text-[11px] font-bold ${MODE_BADGE[r.mode]}`}>
                           {r.mode}
                         </span>
                         <span className="font-semibold text-slate-900">{r.jobNo}</span>
@@ -628,7 +628,7 @@ export default function FreightView({ dataset, onDatasetChange, showToast, initi
                             <span className="text-slate-500">{fmtNum(r.packages)} pkg · {fmtNum(r.grossKg)} / </span>
                             <span className="font-semibold">{fmtNum(r.chargeKg)} kg</span>
                             {r.chargeByVolume && (
-                              <span className="ml-1 text-[10px] font-bold text-indigo-700" title="คิดเงินตามน้ำหนักปริมาตร">
+                              <span className="ml-1 text-[11px] font-bold text-indigo-700" title="คิดเงินตามน้ำหนักปริมาตร">
                                 V
                               </span>
                             )}
@@ -715,7 +715,7 @@ export default function FreightView({ dataset, onDatasetChange, showToast, initi
             แสดง <strong className="text-slate-900 tabular-nums">{fmtNum(paged.length)}</strong> จาก{" "}
             <strong className="text-slate-900 tabular-nums">{fmtNum(filtered.length)}</strong> งาน
             {dataset.generatedAt && (
-              <span className="text-slate-400"> · ข้อมูลอัปเดต {fmtDate(dataset.generatedAt.slice(0, 10))}</span>
+              <span className="text-slate-500"> · ข้อมูลอัปเดต {fmtDate(dataset.generatedAt.slice(0, 10))}</span>
             )}
           </span>
           <div className="flex items-center gap-1.5">
@@ -753,7 +753,7 @@ function Kpi({ label, value, sub, accent, icon }: { label: string; value: string
   return (
     <div className="bg-white rounded-[12px] border border-slate-200/90 shadow-[0_1px_3px_rgba(0,0,0,0.05)] px-4 py-3.5">
       <div className="flex items-center gap-1.5 text-[11.5px] font-semibold text-slate-500">
-        {icon && <span className="text-slate-400">{icon}</span>}
+        {icon && <span className="text-slate-500">{icon}</span>}
         {label}
       </div>
       <div className={`mt-1 text-[22px] font-bold tabular-nums ${accent ? "text-[#ea580c]" : "text-slate-900"}`}>{value}</div>
@@ -765,7 +765,7 @@ function Kpi({ label, value, sub, accent, icon }: { label: string; value: string
 function Detail({ k, v }: { k: string; v: string }) {
   return (
     <div className="min-w-0">
-      <dt className="text-[10.5px] uppercase tracking-wide text-slate-400 font-semibold">{k}</dt>
+      <dt className="text-[11px] uppercase tracking-wide text-slate-500 font-semibold">{k}</dt>
       <dd className="text-slate-800 break-words">{v || "—"}</dd>
     </div>
   );

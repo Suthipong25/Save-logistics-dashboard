@@ -24,6 +24,7 @@ import {
   classifyContainer,
   MONTH_FILTER_OPTIONS,
   transportStatus,
+  tripMonth,
   transportDeliveryDate,
   TransportStatus,
 } from "@/lib/dashboard-helpers";
@@ -45,17 +46,18 @@ function parseTripNo(tsNo: string | undefined) {
   };
 }
 
-/**
- * ดึงรหัสเดือน (YYYY-MM) จากเที่ยวรถ (ยึดจากรหัส TSYYMMxxxx เป็นหลัก หรือวันที่ส่งมอบ/รับตู้)
- */
-function getTripMonth(r: TransportRecord): string | null {
-  const p = parseTripNo(r.transportNo || r.tripNo);
-  if (p.year >= 20 && p.month >= 1 && p.month <= 12) {
-    return `20${String(p.year).padStart(2, "0")}-${String(p.month).padStart(2, "0")}`;
-  }
-  const d = String(r.deliver || r.deliverDate || r.pickupDate || "").trim();
-  if (/^\d{4}-\d{2}/.test(d)) return d.slice(0, 7);
-  return null;
+/** ปลายทาง + วันเวลาของหนึ่งช่วง (Pickup / Delivery / Return) */
+function StopCell({ place, date, time }: { place?: string | null; date?: string | null; time?: string | null }) {
+  return (
+    <td className="py-3 px-3 max-w-[190px] text-xs text-slate-700">
+      <div className="truncate" title={place || ""}>{place || "—"}</div>
+      {date && (
+        <div className="font-mono text-[11px] text-slate-500 whitespace-nowrap">
+          {date.slice(0, 10)} {time}
+        </div>
+      )}
+    </td>
+  );
 }
 
 const TRIP_STATUS: { key: TransportStatus; label: string }[] = [
@@ -72,7 +74,7 @@ const STATUS_STYLE: Record<TransportStatus, { badge: string; dot: string }> = {
   Cancelled: { badge: "bg-rose-50 text-rose-700 border-rose-200/80", dot: "bg-rose-600" },
 };
 
-const dash = <span className="text-slate-300 font-mono">—</span>;
+const dash = <span className="text-slate-400 font-mono">—</span>;
 
 /* ============================================================================
  * PROPS INTERFACE
@@ -162,7 +164,7 @@ export default function TransportTable({
     }
     const counts = new Map<string, number>();
     for (const r of baseList) {
-      const m = getTripMonth(r);
+      const m = tripMonth(r);
       if (m) counts.set(m, (counts.get(m) || 0) + 1);
     }
     return MONTH_FILTER_OPTIONS.filter((m) => m.key !== "all").map((m) => ({
@@ -188,12 +190,12 @@ export default function TransportTable({
       // ตัวกรองหัวคอลัมน์: รหัสเที่ยวรถ และช่วงวันที่ส่งมอบ
       if (tsKey && !String(r.transportNo || r.tripNo || "").toUpperCase().includes(tsKey)) return false;
       if (deliver.from || deliver.to) {
-        const d = String(r.deliveryActualDate || "").slice(0, 10);
+        const d = transportDeliveryDate(r);
         if (!d || (deliver.from && d < deliver.from) || (deliver.to && d > deliver.to)) return false;
       }
 
       // 2.0 กรองตามเดือน
-      if (mSet && !mSet.has(getTripMonth(r) || "")) return false;
+      if (mSet && !mSet.has(tripMonth(r) || "")) return false;
 
       // 2.1 กรองตามประเภทตู้
       if (transBucket !== "all") {
@@ -256,8 +258,8 @@ export default function TransportTable({
 
     list.sort((a, b) => {
       if (sortCol === "deliverDate") {
-        const da = String(a.deliveryActualDate || transportDeliveryDate(a)).trim();
-        const db = String(b.deliveryActualDate || transportDeliveryDate(b)).trim();
+        const da = transportDeliveryDate(a);
+        const db = transportDeliveryDate(b);
         if (da !== db) {
           if (!da) return 1;
           if (!db) return -1;
@@ -297,7 +299,7 @@ export default function TransportTable({
   // สรุปยอดตามขนาดตู้คอนเทนเนอร์สำหรับแสดงตัวเลขบนแท็บ (ตามเดือนที่เลือก)
   const bucketCounts = useMemo(() => {
     const mSet = selectedMonths.length > 0 ? new Set(selectedMonths) : null;
-    const base = mSet ? transport.filter((r) => mSet.has(getTripMonth(r) || "")) : transport;
+    const base = mSet ? transport.filter((r) => mSet.has(tripMonth(r) || "")) : transport;
     const counts: Record<string, number> = {
       all: base.length,
       "40' HQ/HC": 0,
@@ -324,7 +326,7 @@ export default function TransportTable({
         <div className="flex flex-wrap items-center gap-3">
           {/* ช่องค้นหาด่วน */}
           <div className="relative w-full sm:w-[260px]">
-            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <Search className="w-3.5 h-3.5 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="search"
               aria-label="ค้นหาตาม Job No, Join No, Inv No หรือชื่อลูกค้า"
@@ -334,7 +336,7 @@ export default function TransportTable({
                 setTransPage(1);
               }}
               placeholder="ค้นหา Job No, Join No, Inv No, ลูกค้า..."
-              className="w-full h-9 pl-8 pr-3 rounded-lg border border-slate-200 bg-white text-xs text-slate-900 placeholder:text-slate-400 outline-none focus:border-[#9a3412] focus:ring-2 focus:ring-[#9a3412]/10 transition-[border-color,box-shadow] duration-150"
+              className="w-full h-9 pl-8 pr-3 rounded-lg border border-slate-200 bg-white text-xs text-slate-900 placeholder:text-slate-500 outline-none focus:border-[#9a3412] focus:ring-2 focus:ring-[#9a3412]/10 transition-[border-color,box-shadow] duration-150"
             />
           </div>
 
@@ -418,7 +420,7 @@ export default function TransportTable({
                         setSelectedMonths([]);
                         setTransPage(1);
                       }}
-                      className="text-[#0284c7] hover:underline font-semibold cursor-pointer"
+                      className="text-[#0369a1] hover:underline font-semibold cursor-pointer"
                     >
                       ทุกเดือน
                     </button>
@@ -457,7 +459,7 @@ export default function TransportTable({
                           </span>
                           <span className="truncate">{m.label}</span>
                         </div>
-                        <span className="font-mono text-[11px] text-slate-400 tabular-nums shrink-0">
+                        <span className="font-mono text-[11px] text-slate-500 tabular-nums shrink-0">
                           {m.count}
                         </span>
                       </button>
@@ -573,7 +575,7 @@ export default function TransportTable({
         <table className="w-full text-left border-collapse min-w-[1420px]">
           <thead>
             <tr className="bg-[#f4f2ee] border-b border-slate-200 text-[12px] font-bold text-slate-700 whitespace-nowrap">
-              <th className="py-3.5 pl-4 pr-1 w-10 text-right text-slate-400">#</th>
+              <th className="py-3.5 pl-4 pr-1 w-10 text-right text-slate-600">#</th>
               <th className="py-3.5 px-4">
                 <ColumnFilter
                   label="Job No."
@@ -595,13 +597,10 @@ export default function TransportTable({
               </th>
               <th className="py-3.5 px-3">Join No.</th>
               <th className="py-3.5 px-3">Customer</th>
-              <th className="py-3.5 px-3">From</th>
-              <th className="py-3.5 px-3">To</th>
-              <th className="py-3.5 px-3">Delivery By</th>
-              <th className="py-3.5 px-3">รถ</th>
+              <th className="py-3.5 px-3">Pickup</th>
               <th className="py-3.5 px-3">
                 <ColumnFilter
-                  label="Delivery Actually Date"
+                  label="Delivery"
                   active={Boolean(deliver.from || deliver.to)}
                   onClear={() => {
                     setDeliver({ from: "", to: "" });
@@ -618,6 +617,9 @@ export default function TransportTable({
                   />
                 </ColumnFilter>
               </th>
+              <th className="py-3.5 px-3">Return</th>
+              <th className="py-3.5 px-3">Delivery By</th>
+              <th className="py-3.5 px-3">รถ</th>
               <th className="py-3.5 px-3">Inv No.</th>
               <th className="py-3.5 px-3">
                 <ColumnFilter
@@ -659,7 +661,7 @@ export default function TransportTable({
                   key={`${r.transportNo || r.tripNo}-${idx}`}
                   className="hover:bg-slate-50/70 transition-colors"
                 >
-                  <td className="py-3 pl-4 pr-1 w-10 text-right text-[12px] text-slate-400 tabular-nums select-none">{(transPageSize === -1 ? 0 : (transPage - 1) * transPageSize) + idx + 1}</td>
+                  <td className="py-3 pl-4 pr-1 w-10 text-right text-[12px] text-slate-500 tabular-nums select-none">{(transPageSize === -1 ? 0 : (transPage - 1) * transPageSize) + idx + 1}</td>
                   {/* Job No. (TS) */}
                   <td className="py-3 px-4 font-mono font-bold text-[#9a3412] whitespace-nowrap">
                     {r.transportNo || r.tripNo || "—"}
@@ -690,19 +692,10 @@ export default function TransportTable({
                     </div>
                   </td>
 
-                  {/* From */}
-                  <td className="py-3 px-3 max-w-[180px] text-xs text-slate-700">
-                    <div className="truncate" title={r.pickupLocation || ""}>
-                      {r.pickupLocation || dash}
-                    </div>
-                  </td>
-
-                  {/* To */}
-                  <td className="py-3 px-3 max-w-[200px] text-xs text-[#9a3412] font-medium">
-                    <div className="truncate" title={r.deliveryLocation || ""}>
-                      {r.deliveryLocation || dash}
-                    </div>
-                  </td>
+                  {/* Pickup / Delivery / Return ตามคอลัมน์ของไฟล์ FWD */}
+                  <StopCell place={r.pickupLocation} date={r.pickupDate} time={r.pickupTime} />
+                  <StopCell place={r.deliveryLocation} date={planDate} time={r.deliveryTime} />
+                  <StopCell place={r.returnDepot} date={r.returnDate} time={r.returnTime} />
 
                   {/* Delivery By */}
                   <td className="py-3 px-3 max-w-[160px] text-xs">
@@ -734,11 +727,6 @@ export default function TransportTable({
                     ) : (
                       dash
                     )}
-                  </td>
-
-                  {/* Delivery Actually Date */}
-                  <td className="py-3 px-3 font-mono text-xs text-slate-700 whitespace-nowrap">
-                    {r.deliveryActualDate || dash}
                   </td>
 
                   {/* Inv No. */}

@@ -1,3 +1,4 @@
+import { isExportNo } from "@/domain/jobs/job-code";
 import { JobRecord } from "@/types/dashboard";
 import { StagingRecord, customsRank } from "./types";
 
@@ -143,7 +144,7 @@ export function parseCSVText(
     const cbmVal =
       idxCBM !== -1 && cols[idxCBM] ? parseFloat(cols[idxCBM]) : null;
 
-    const isExpJob = /^(SH)?(SE|AE)/i.test(effectiveKey);
+    const isExpJob = isExportNo(effectiveKey);
     const opDate = isExpJob
       ? etd || submitDate || eta || ""
       : eta || submitDate || etd || "";

@@ -79,7 +79,7 @@ export default function ColumnFilter({ label, active, onClear, children }: Colum
         <span>{label}</span>
         <span
           className={`w-5 h-5 rounded grid place-items-center ${
-            active ? "bg-[#ea580c] text-white" : open ? "bg-slate-200 text-slate-700" : "text-slate-400"
+            active ? "bg-[#ea580c] text-white" : open ? "bg-slate-200 text-slate-700" : "text-slate-500"
           }`}
         >
           <Filter className="w-3.5 h-3.5" />
@@ -100,7 +100,7 @@ export default function ColumnFilter({ label, active, onClear, children }: Colum
                 <button
                   type="button"
                   onClick={onClear}
-                  className="text-[#0284c7] hover:underline font-semibold cursor-pointer"
+                  className="text-[#0369a1] hover:underline font-semibold cursor-pointer"
                 >
                   ล้าง
                 </button>
@@ -126,7 +126,7 @@ export function FilterText({
 }) {
   return (
     <div className="relative p-2">
-      <Search className="w-3.5 h-3.5 text-slate-400 absolute left-[18px] top-1/2 -translate-y-1/2" />
+      <Search className="w-3.5 h-3.5 text-slate-500 absolute left-[18px] top-1/2 -translate-y-1/2" />
       <input
         type="search"
         value={value}
@@ -216,7 +216,7 @@ export function FilterOptions({
                   {o.label}
                 </span>
               </span>
-              <span className="text-[11px] text-slate-400 tabular-nums shrink-0">{fmtNum(o.count)}</span>
+              <span className="text-[11px] text-slate-500 tabular-nums shrink-0">{fmtNum(o.count)}</span>
             </button>
           );
         })}

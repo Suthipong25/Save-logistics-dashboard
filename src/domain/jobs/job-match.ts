@@ -2,6 +2,7 @@
  * จับคู่แถวจากไฟล์อัปโหลดกับงานเดิม — เลขงานซ้ำได้ (เช่น แถวชิปเมนท์กับแถว Transport ใช้เลขเดียวกัน)
  * กติกา: ถ้าระบุแถวได้ไม่ชัดเจน ให้ตอบว่า ambiguous แล้วข้ามการอัปเดต ห้ามเดา
  */
+import { serviceFromJobNo } from "@/domain/jobs/job-code";
 import { JobRecord } from "@/types/dashboard";
 
 export const AMBIGUOUS_NOTE =
@@ -122,7 +123,7 @@ export function excludeFreightRowsForShipping(
   incomingKey: string | null | undefined,
   groups: Array<JobRecord[] | undefined>
 ): Array<JobRecord[] | undefined> {
-  if (!/^SH/i.test(cleanJobKey(incomingKey))) return groups;
+  if (!/^(SH|CB)/i.test(cleanJobKey(incomingKey))) return groups;
   return groups.map((g) => g?.filter((j) => !FREIGHT_NO.test(cleanJobKey(j.jobNo))));
 }
 
@@ -133,6 +134,9 @@ export function resolveByKeys(
   joinNo?: string | null,
   hints: IncomingJobHints = {}
 ): JobMatch {
+  // เลขรถ (TI/TE) ที่มีแถวของตัวเองอยู่แล้ว ห้ามไหลไปรวมกับงานหลักผ่านเลข Join
+  const own = serviceFromJobNo(jobNo) === "Transport" ? index.byNo.get(cleanJobKey(jobNo)) : undefined;
+  if (own?.length) return pickJobRow(own, hints);
   const groups = [jobNo, joinNo]
     .map(cleanJobKey)
     .filter(Boolean)

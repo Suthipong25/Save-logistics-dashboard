@@ -393,7 +393,7 @@ export default function DashboardClient({
             <p className="text-[12px] font-semibold text-[#1c1917] truncate mt-3">
               บริษัท เซฟ โลจิสติคส์ (ประเทศไทย) จำกัด
             </p>
-            <p className="text-[10.5px] font-mono text-[#57534e] truncate mt-0.5">
+            <p className="text-[11px] font-mono text-[#57534e] truncate mt-0.5">
               SAVE LOGISTICS (THAILAND) CO., LTD.
             </p>
           </div>
@@ -482,7 +482,7 @@ export default function DashboardClient({
               <RefreshCw
                 className={`w-3.5 h-3.5 shrink-0 ${isSyncing ? "animate-spin" : ""}`}
               />
-              <span>{isSyncing ? "กำลังซิงก์..." : "รีเฟรชข้อมูล"}</span>
+              <span className="hidden sm:inline">{isSyncing ? "กำลังซิงก์..." : "รีเฟรชข้อมูล"}</span>
             </button>
 
             {/* ปุ่มดาวน์โหลดไฟล์ Master Excel เพื่อนำไปอัปเดตบน SharePoint */}

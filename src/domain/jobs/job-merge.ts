@@ -1,6 +1,7 @@
 /**
  * กฎรวม/อัปเดตงานจากไฟล์อัปโหลด (ใช้ร่วมกันทั้งฝั่ง Client และ Server)
  */
+import { isExportNo, serviceFromJobNo } from "@/domain/jobs/job-code";
 import type { JobRecord } from "@/types/dashboard";
 import { classifyJob, isStageAdvance, stageOf } from "@/domain/jobs/job-status";
 
@@ -108,7 +109,7 @@ export function buildUpdatedJob(existing: JobRecord, stg: any): JobRecord {
   }
 
   if (stg.isDateChanged) {
-    const isExp = /^(SH)?(SE|AE)/i.test(updated.jobNo || "");
+    const isExp = isExportNo(updated.jobNo);
     const finalOpDate = isExp
       ? updated.etd || updated.submitDate || updated.eta
       : updated.eta || updated.submitDate || updated.etd;
@@ -125,20 +126,8 @@ export function buildUpdatedJob(existing: JobRecord, stg: any): JobRecord {
  * สร้าง JobRecord ใหม่จาก Staging Record (ใช้ร่วมกันทั้งฝั่ง Client และ Server)
  */
 export function buildNewJob(stg: any, currentTotalJobs: number): JobRecord {
-  const isExp = /^(SH)?(SE|AE)/i.test(stg.jobNo);
-  const isAir = /^(SH)?(AE|AI)/i.test(stg.jobNo);
-  const isTrans = /^(SH)?(TS|SHT)/i.test(stg.jobNo);
-  const svc = (
-    isTrans
-      ? "Transport"
-      : isAir
-      ? isExp
-        ? "AIR Export"
-        : "AIR Import"
-      : isExp
-      ? "SEA Export"
-      : "SEA Import"
-  ) as JobRecord["service"];
+  const isExp = isExportNo(stg.jobNo);
+  const svc: JobRecord["service"] = serviceFromJobNo(stg.jobNo) || "SEA Import";
 
   // วันอ้างอิง: ขาออก ETD / ขาเข้า ETA → วันยื่น → วันเปิดงาน (JOB DATE ในรายงาน Booking List)
   const finalDate =

@@ -7,7 +7,7 @@ import { todayBangkok } from "@/domain/time";
  */
 /** เดือนของเที่ยวรถตามเลข TS (TS26MMxxxx) แบบเดียวกับรายงาน Job Submitted Summary */
 export function tripMonth(t: TransportRecord): string | null {
-  const m = String(t.tripNo || t.transportNo || "").trim().toUpperCase().match(/^TS(\d{2})(\d{2})/);
+  const m = String(t.tripNo || t.transportNo || "").trim().toUpperCase().match(/^TS[IE]?(\d{2})(\d{2})/);
   if (m && Number(m[2]) >= 1 && Number(m[2]) <= 12) return `20${m[1]}-${m[2]}`;
   const d = String(t.deliverDate || t.deliver || t.pickupDate || "");
   return /^\d{4}-\d{2}/.test(d) ? d.slice(0, 7) : null;

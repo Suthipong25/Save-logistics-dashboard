@@ -1,5 +1,6 @@
 "use client";
 
+import { isShipmentJob } from "@/domain/jobs/completion";
 import React, { useMemo } from "react";
 import { JobRecord } from "@/types/dashboard";
 import {
@@ -8,7 +9,6 @@ import {
   isOpen,
   classifyJob,
 } from "@/lib/dashboard-helpers";
-import { FREIGHT_ROW_PREFIX } from "@/lib/freight-parser";
 import { OverviewKpiCards, SegmentStats } from "./OverviewKpiCards";
 
 const SHIPMENT_SERVICES = [
@@ -16,11 +16,11 @@ const SHIPMENT_SERVICES = [
   { key: "SEA Export", name: "SEA Export", color: "#ea580c" },
   { key: "AIR Import", name: "AIR Import", color: "#0d7a5f" },
   { key: "AIR Export", name: "AIR Export", color: "#5288b6" },
+  { key: "Transport", name: "Truck", color: "#d97706" },
 ];
 
-/** งานที่นับในการ์ด KPI Shipment (ไม่รวม Transport และแถว Freight) — แถบรอบเดือนใช้เงื่อนไขเดียวกัน */
-export const isKpiShipment = (j: JobRecord) =>
-  j.service !== "Transport" && !(j.id || "").startsWith(FREIGHT_ROW_PREFIX);
+/** งานที่นับในการ์ด KPI Shipment (เงื่อนไขเดียวกับยอดปิดงาน) — แถบรอบเดือนใช้เงื่อนไขเดียวกัน */
+export const isKpiShipment = isShipmentJob;
 
 interface ShipmentKpiCardsProps {
   jobs: JobRecord[];
@@ -31,7 +31,7 @@ interface ShipmentKpiCardsProps {
   extra?: React.ReactNode;
 }
 
-/** การ์ด KPI 4 ใบแบบหน้าภาพรวม แต่นับเฉพาะ Shipment (SEA/AIR ไม่รวม Transport และ Freight) */
+/** การ์ด KPI 4 ใบแบบหน้าภาพรวม แต่นับเฉพาะ Shipment (SEA/AIR และงานรถ TI/TE) */
 export function ShipmentKpiCards({ jobs, months, onShowOverdue, extra }: ShipmentKpiCardsProps) {
   const stats = useMemo(() => {
     const shipments = jobs.filter(isKpiShipment);

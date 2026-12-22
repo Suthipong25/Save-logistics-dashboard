@@ -30,6 +30,10 @@ const config: Config = {
           crimsonSoft: "#fdecec",
         },
       },
+      fontSize: {
+        // root is 14px, so the default 0.75rem would render at 10.5px
+        xs: ["12px", { lineHeight: "16px" }],
+      },
       fontFamily: {
         sans: ['"IBM Plex Sans Thai"', '"Manrope"', "system-ui", "sans-serif"],
         display: ['"Manrope"', '"IBM Plex Sans Thai"', "sans-serif"],

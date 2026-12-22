@@ -76,7 +76,7 @@ export function ServiceBreakdown({ monthFilter, stats }: ServiceBreakdownProps) 
                 <th scope="col" className="py-2.5 px-3 text-right font-bold text-[#6d28d9]">
                   Booking Request
                 </th>
-                <th scope="col" className="py-2.5 px-3 text-right font-bold text-[#0284c7]">
+                <th scope="col" className="py-2.5 px-3 text-right font-bold text-[#0369a1]">
                   Job Control
                 </th>
                 <th scope="col" className="py-2.5 px-3 text-right font-bold text-[#c2410c]">
@@ -105,7 +105,7 @@ export function ServiceBreakdown({ monthFilter, stats }: ServiceBreakdownProps) 
                       <span className="font-bold text-[#1c1917] text-[13.5px]">
                         {row.name}
                       </span>
-                      <span className="font-mono text-[10.5px] px-1.5 py-0.2 rounded bg-slate-100 text-[#64748b] border border-slate-200">
+                      <span className="font-mono text-[11px] px-1.5 py-0.2 rounded bg-slate-100 text-slate-600 border border-slate-200">
                         {row.code}
                       </span>
                     </div>
@@ -164,7 +164,7 @@ export function ServiceBreakdown({ monthFilter, stats }: ServiceBreakdownProps) 
                       className={`inline-block min-w-[38px] text-center px-2 py-0.5 rounded-md font-bold text-[13px] font-mono tabular-nums ${
                         (row.cancelled || 0) > 0
                           ? "bg-slate-100 text-[#475569] border border-slate-200"
-                          : "text-[#94a3b8]"
+                          : "text-slate-500"
                       }`}
                     >
                       {fmtNum(row.cancelled || 0)}
@@ -184,7 +184,7 @@ export function ServiceBreakdown({ monthFilter, stats }: ServiceBreakdownProps) 
                 <td className="py-3 px-3 text-right font-extrabold text-[14px] font-mono tabular-nums text-[#6d28d9]">
                   {fmtNum(stats.matrixTotals.booking)}
                 </td>
-                <td className="py-3 px-3 text-right font-extrabold text-[14px] font-mono tabular-nums text-[#0284c7]">
+                <td className="py-3 px-3 text-right font-extrabold text-[14px] font-mono tabular-nums text-[#0369a1]">
                   {fmtNum(stats.matrixTotals.control)}
                 </td>
                 <td className="py-3 px-3 text-right font-extrabold text-[14px] font-mono tabular-nums text-[#c2410c]">

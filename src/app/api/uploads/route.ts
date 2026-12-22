@@ -13,6 +13,7 @@
  *      - ทำงานใน Memory 100% ปลอดภัยบน Vercel Serverless
  * ============================================================================
  */
+import { isExportNo } from "@/domain/jobs/job-code";
 import { NextRequest, NextResponse } from "next/server";
 import { getFinance, getJobs, getTransport } from "@/lib/data-store";
 import {
@@ -393,6 +394,23 @@ export async function POST(req: NextRequest) {
               transDiffs.push(`ทะเบียน: ${exPlate || "-"} ➔ ${incPlate}`);
             }
 
+            // ฟิลด์จากรายงาน Performance: ข้อมูลใหม่ที่ไม่ว่างและต่างจากเดิม ให้นับเป็นการอัปเดต
+            for (const [f, label] of [
+              ["joinNo", "Join No"],
+              ["deliveryBy", "Delivery By"],
+              ["deliveryActualDate", "ส่งจริง"],
+              ["invoiceNo", "Inv No"],
+              ["deliveryRequestDate", "วันส่งตามแผน"],
+              ["pickupTime", "เวลารับ"],
+              ["deliveryTime", "เวลาส่ง"],
+              ["returnDate", "วันคืน"],
+              ["returnTime", "เวลาคืน"],
+            ]) {
+              const inc = String(t[f] || "").trim();
+              const ex = String(existingTrip?.[f] || "").trim();
+              if (exists && inc && inc !== ex) transDiffs.push(`${label}: ${ex || "-"} ➔ ${inc}`);
+            }
+
             const isDateChanged = exists && transDiffs.length > 0;
             const isActionable = !exists || isDateChanged;
             if (isActionable) actionableTrips++;
@@ -464,7 +482,7 @@ export async function POST(req: NextRequest) {
             if (rawKey) joinToPrimaryMap.set(rawKey, canonicalKey);
             if (rawJoin) joinToPrimaryMap.set(rawJoin, canonicalKey);
 
-            const isExp = /^(SH)?(SE|AE)/i.test(canonicalKey);
+            const isExp = isExportNo(canonicalKey);
             const opDate = isExp
               ? String(r.etd || r.submitDate || r.eta || "")
               : String(r.eta || r.submitDate || r.etd || "");

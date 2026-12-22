@@ -1,12 +1,13 @@
 /**
  * วันที่อ้างอิงของงาน: เดือนของงาน, กำหนดส่ง (ETD/ETA), จำนวนวันที่เปิดค้าง
  */
+import { isExportNo } from "@/domain/jobs/job-code";
 import type { JobRecord } from "@/types/dashboard";
 import { isValidIso } from "@/domain/time";
 
 /** งานขาออกหรือไม่ (ดูจากบริการ หรือ prefix ของเลขงาน) */
 export function isExportJob(job: JobRecord): boolean {
-  return (job.service || "").includes("Export") || /^(SH)?(SE|AE)/i.test(job.jobNo || "");
+  return (job.service || "").includes("Export") || isExportNo(job.jobNo);
 }
 
 /**

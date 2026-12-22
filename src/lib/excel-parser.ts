@@ -403,7 +403,7 @@ function parseFwdSea2Row(rawRows: string[][], idx: MasterIndex) {
     const noVal = cleanText(row1[0]);
     const jobVal = cleanText(row1[5]);
 
-    if (/^\d+(\.0)?$/.test(noVal) || /^(SI|SE)\d+/i.test(jobVal)) {
+    if (/^\d+(\.0)?$/.test(noVal) || /^(CB|SH)?(SI|SE)\d+/i.test(jobVal)) {
       const etdRaw = cleanText(row1[1]);
       const carrier = cleanText(row1[2]);
       const agent = cleanText(row1[3]);
@@ -513,7 +513,7 @@ function parseFwdAir2Row(rawRows: string[][], idx: MasterIndex) {
     const noVal = cleanText(row1[0]);
     const jobVal = cleanText(row1[1]);
 
-    if (/^\d+(\.0)?$/.test(noVal) || /^(AI|AE)\d+/i.test(jobVal)) {
+    if (/^\d+(\.0)?$/.test(noVal) || /^(CB|SH)?(AI|AE)\d+/i.test(jobVal)) {
       const shipper = cleanText(row1[2]);
       const agent = cleanText(row1[3]);
       const hawb = cleanText(row1[4]);
@@ -545,7 +545,7 @@ function parseFwdAir2Row(rawRows: string[][], idx: MasterIndex) {
         idx.byNo.get(jobClean) ||
         (hawb ? idx.byBl.get(hawb.toUpperCase()) : undefined);
       const actionType = match ? "update" : "new";
-      const isAirExp = /^(SH)?AE/i.test(jobClean);
+      const isAirExp = /^(CB|SH)?AE/i.test(jobClean);
       const airEtdIso = isAirExp ? jobDateIso : null;
       const { isChanged, isDateChanged, isCustomsChanged, isStatusChanged, diffStr, exEtd, exEta, exTime, note } = checkJobDiff(
         {
@@ -772,6 +772,7 @@ function parseTransportRows(rawRows: string[][]) {
     const dTo = val(12);
     const dDate = excelDateToIso(val(13));
     const retTo = val(15);
+    const time = (i: number) => (val(i) === "-" ? "" : val(i));
     const transporter = val(24);
     const plate = val(25);
     const driver = val(26);
@@ -794,7 +795,12 @@ function parseTransportRows(rawRows: string[][]) {
       deliveryLocation: dTo,
       deliver: dDate,
       deliverDate: dDate,
+      deliveryRequestDate: dDate,
+      pickupTime: time(11),
+      deliveryTime: time(14),
       returnDepot: retTo,
+      returnDate: excelDateToIso(val(16)),
+      returnTime: excelDateToIso(val(16)) ? time(17) : "",
       status,
       pod: "",
       // ใช้ตรวจเที่ยวที่หายไปจากไฟล์เท่านั้น (ไม่บันทึกลงฐานข้อมูล)
@@ -1036,7 +1042,7 @@ function parseSheetRows(
     const blKey = stripModeSuffix(rawMbl || rawHbl);
 
     // งาน SH ห้ามรวมเข้าแถวที่ใช้เลข Freight (SI/SE/AI/AE + 8 หลัก)
-    const isShipping = /^SH/.test(effectiveKey);
+    const isShipping = /^(SH|CB)/.test(effectiveKey);
     const keep = (j: JobRecord | undefined) =>
       j && !(isShipping && /^(SI|SE|AI|AE)\d{8}$/.test((j.jobNo || "").trim().toUpperCase())) ? j : undefined;
     const match =

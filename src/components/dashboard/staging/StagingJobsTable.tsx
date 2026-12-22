@@ -500,7 +500,7 @@ export function StagingJobsTable({
                           )}
                         </div>
                         {r.joinNo && (
-                          <div className="text-[10.5px] font-normal text-[#57534e]">
+                          <div className="text-[11px] font-normal text-[#57534e]">
                             Join: {r.joinNo}
                           </div>
                         )}
@@ -557,7 +557,7 @@ export function StagingJobsTable({
                         </span>
                         {r.customsChangeDiff && (
                           <span
-                            className="text-[10px] font-sans font-medium text-indigo-800 bg-indigo-50 px-1.5 py-0.5 rounded border border-indigo-200"
+                            className="text-[11px] font-sans font-medium text-indigo-800 bg-indigo-50 px-1.5 py-0.5 rounded border border-indigo-200"
                             title={r.customsChangeDiff}
                           >
                             🔄 มีข้อมูลใบขนเปลี่ยน
@@ -565,7 +565,7 @@ export function StagingJobsTable({
                         )}
                       </div>
                     ) : (
-                      <span className="text-slate-300 font-mono">—</span>
+                      <span className="text-slate-400 font-mono">—</span>
                     )}
                   </td>
 
@@ -631,7 +631,7 @@ export function StagingJobsTable({
                           : "0109 · ร่างใบขน"}
                       </span>
                     ) : (
-                      <span className="text-slate-300 font-mono">—</span>
+                      <span className="text-slate-400 font-mono">—</span>
                     )}
                   </td>
 
@@ -719,7 +719,7 @@ export function StagingJobsTable({
                         )}
                       </div>
                     ) : (
-                      <span className="text-slate-300 font-mono">—</span>
+                      <span className="text-slate-400 font-mono">—</span>
                     )}
                   </td>
 
@@ -787,7 +787,7 @@ export function StagingJobsTable({
                         </div>
                         {r.isDateChanged && r.dateChangeDiff && (
                           <span
-                            className="text-[10.5px] font-mono text-sky-700 bg-sky-50/90 px-1.5 py-0.2 rounded border border-sky-200/80 inline-flex items-center gap-1"
+                            className="text-[11px] font-mono text-sky-700 bg-sky-50/90 px-1.5 py-0.2 rounded border border-sky-200/80 inline-flex items-center gap-1"
                             title={r.dateChangeDiff}
                           >
                             <span>🔄 {r.dateChangeDiff}</span>

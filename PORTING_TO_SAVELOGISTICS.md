@@ -228,3 +228,17 @@ Job Complete → Completed · Job Control → In Progress (นับเป็น
 
 สิ่งที่ไม่ port (เฉพาะ Perkin): advances, per-user permissions, login throttle, src/server (repositories/services), tests/api, tests/services
 กฎของ Save ที่คงไว้: งานเดือนเก่าไม่ถูก flag isPastOrOld, ไม่บังคับ customer, การจับคู่งานใน lib/job-match.ts, นับ Transport จาก jobs
+
+## Port รอบ 2026-12-22 (Perkin 63a4e5d → 8c1e273)
+
+- Transport: แสดง Pickup / Delivery / Return (สถานที่ วัน เวลา), อ่านเวลาและวันคืนตู้จาก examination_delivery, เดือนตามเลข TS (รองรับ TSI/TSE)
+- UI: ขนาดตัวอักษรขั้นต่ำ 11px, คอนทราสต์ข้อความบางส่วน (ปุ่ม/ข้อความสีส้ม #ea580c ของ Save คงเดิม), JobDrawer focus trap, กราฟรายวันใช้คีย์บอร์ดได้
+
+ต้องรันบน Supabase ของ Save ก่อน deploy: `sql/migrations/2026-12-22_transport_stop_times.sql`
+
+ไม่ port: หน้า login, คู่มือ PDF, `.hallmark/`, สี `#c2470a` ของ Perkin (Save คงธีมเดิม), การนับ Transport ในหน้าภาพรวม (Save นับจาก jobs)
+
+## เลขงาน Save (ต่างจาก Perkin)
+
+`[CB]<AE|AI|SE|SI|TE|TI><YYMM><ลำดับ>` — TE/TI = Truck ขาออก/เข้า นับเป็น Transport · กฎอยู่ที่ `src/domain/jobs/job-code.ts` (ตอนพอร์ตจาก Perkin อย่านำ prefix `SH` มาใช้ตรง ๆ)
+

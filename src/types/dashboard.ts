@@ -106,6 +106,10 @@ export interface TransportRecord {
   pickupDate?: string | null;
   deliveryLocation?: string;
   returnDepot?: string;
+  returnDate?: string | null;
+  pickupTime?: string | null;
+  deliveryTime?: string | null;
+  returnTime?: string | null;
   containerBucket?: string;
   deliver: string | null;
   deliverDate?: string | null;

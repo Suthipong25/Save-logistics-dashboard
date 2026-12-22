@@ -2,6 +2,7 @@
  * กติกาจับคู่งานเมื่อ Job No ซ้ำกันได้ (เช่น แถวชิปเมนท์กับแถว Transport ใช้เลขเดียวกัน)
  * parser, server และ client ต้องใช้ไฟล์นี้ร่วมกัน ห้ามจับคู่แบบ "แถวท้ายชนะ"
  */
+import { serviceFromJobNo } from "@/domain/jobs/job-code";
 import { JobRecord } from "@/types/dashboard";
 
 /** ตัวระบุแถว: ใช้ id ของฐานข้อมูล ไฟล์ในเครื่องที่ไม่มี id ใช้เลขงาน+ชีต+แถว */
@@ -63,7 +64,7 @@ export function buildJobMatchIndex(jobs: JobRecord[]): JobMatchIndex {
   return index;
 }
 
-const isTransportNo = (jobNo: string) => /^(SH)?(TS|SHT)/.test(jobNo);
+const isTransportNo = (jobNo: string) => serviceFromJobNo(jobNo) === "Transport";
 
 /** เลขงาน Freight (SI/SE/AI/AE + 8 หลัก) */
 export const FREIGHT_JOB_NO = /^(SI|SE|AI|AE)\d{8}$/;
@@ -73,7 +74,7 @@ export const FREIGHT_JOB_NO = /^(SI|SE|AI|AE)\d{8}$/;
  * เช่น SHSI26110112 (Join SI26100007) ต้องเป็นงานของตัวเอง ไม่ใช่รวมเข้าแถว SI26100007
  */
 export function isFreightRowForShipping(incomingJobNo: string | null | undefined, candidate: JobRecord): boolean {
-  return /^SH/.test(normalizeJobNo(incomingJobNo)) && FREIGHT_JOB_NO.test(normalizeJobNo(candidate.jobNo));
+  return /^(SH|CB)/.test(normalizeJobNo(incomingJobNo)) && FREIGHT_JOB_NO.test(normalizeJobNo(candidate.jobNo));
 }
 
 export const TEMPORARY_JOB_NOTE = "เลขชั่วคราว (FWD ยังไม่ระบุประเภทงาน) — ข้ามจนกว่าจะได้เลขจริง เช่น SHSI, SHSE";

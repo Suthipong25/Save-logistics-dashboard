@@ -198,7 +198,7 @@ export function StagingTransportTable({
           <span className="font-semibold text-slate-700">
             เลือกแล้ว <b>{selectedTransportIds.size}</b> จาก <b>{stagingTransport.length}</b> เที่ยวรถ
           </span>
-          <span className="text-slate-300">|</span>
+          <span className="text-slate-400">|</span>
           <button
             type="button"
             aria-label="เลือกเฉพาะเที่ยวรถใหม่และอัปเดต"
@@ -301,7 +301,7 @@ export function StagingTransportTable({
                       {t.tripNo}
                     </div>
                     {t.transportNo && t.transportNo !== t.tripNo && (
-                      <div className="text-[10.5px] font-mono text-[#57534e]">
+                      <div className="text-[11px] font-mono text-[#57534e]">
                         Ref: {t.transportNo}
                       </div>
                     )}
@@ -370,7 +370,7 @@ export function StagingTransportTable({
                     </div>
                     {t.isDateChanged && t.dateChangeDiff && (
                       <div
-                        className="text-[10.5px] font-mono text-sky-700 bg-sky-50 px-1.5 py-0.2 rounded border border-sky-200 mt-0.5 inline-block"
+                        className="text-[11px] font-mono text-sky-700 bg-sky-50 px-1.5 py-0.2 rounded border border-sky-200 mt-0.5 inline-block"
                         title={t.dateChangeDiff}
                       >
                         🔄 {t.dateChangeDiff}

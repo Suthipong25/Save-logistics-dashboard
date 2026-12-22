@@ -19,7 +19,7 @@
  * ============================================================================
  */
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { JobRecord } from "@/types/dashboard";
 import {
   fmtNum,
@@ -89,6 +89,16 @@ export default function JobDrawer({
     }
   }, [selectedJob?.id, selectedJob?.updateStatus, inlineEditingStatus, editing]);
 
+  /* ย้ายโฟกัสเข้า Drawer ตอนเปิด และคืนให้จุดเดิมตอนปิด (ผูกกับสถานะเปิด/ปิดเท่านั้น ไม่ให้ sync พื้นหลังแย่งโฟกัส) */
+  const dialogRef = useRef<HTMLElement>(null);
+  const isOpen = Boolean(selectedJob);
+  useEffect(() => {
+    if (!isOpen) return;
+    const opener = document.activeElement as HTMLElement | null;
+    dialogRef.current?.focus();
+    return () => opener?.focus();
+  }, [isOpen]);
+
   /* ปิดหน้าต่างเมื่อกดปุ่ม Escape (Esc) — ผูก listener เฉพาะตอน Drawer เปิดอยู่ */
   useEffect(() => {
     if (!selectedJob) return;
@@ -96,6 +106,21 @@ export default function JobDrawer({
       if (e.key === "Escape") {
         onClose();
         setEditing(false);
+      }
+      // กัก Tab ให้วนอยู่ใน Drawer
+      const dialog = dialogRef.current;
+      if (e.key !== "Tab" || !dialog) return;
+      const items = dialog.querySelectorAll<HTMLElement>(
+        "a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled)"
+      );
+      const first = items[0];
+      const last = items[items.length - 1];
+      const active = document.activeElement;
+      // ปุ่มที่โฟกัสอยู่อาจหายไป (สลับโหมดแก้ไข) ทำให้โฟกัสหลุดไปที่ body
+      const outside = !dialog.contains(active);
+      if (outside || (e.shiftKey ? active === first || active === dialog : active === last)) {
+        e.preventDefault();
+        (e.shiftKey ? last : first)?.focus();
       }
     }
     window.addEventListener("keydown", handleKeyDown);
@@ -234,10 +259,12 @@ export default function JobDrawer({
       className="fixed inset-0 z-50 flex justify-end bg-[#1c1917]/40 backdrop-blur-[2px] animate-backdrop-in"
     >
       <aside
+        ref={dialogRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-labelledby="drawerJobTitle"
-        className="w-full max-w-[560px] bg-white h-full flex flex-col shadow-2xl border-l border-[#e7e5e4] animate-slide-in-right will-change-transform"
+        className="w-full max-w-[560px] bg-white h-full flex flex-col shadow-2xl border-l border-[#e7e5e4] animate-slide-in-right will-change-transform focus:outline-none"
       >
         {/* Drawer Header */}
         <div className="px-6 py-5 border-b border-[#e7e5e4] flex items-start justify-between gap-4 bg-[#f8f7f5]">
@@ -309,7 +336,7 @@ export default function JobDrawer({
                         {/* จุดสีไฮไลท์ด่วน 1-Click (คลิกเปลี่ยนสีได้ทันทีแม้ยังไม่เปิดโหมดแก้ไขข้อความ) */}
                         {!inlineEditingStatus && parsedUpd.text && (
                           <div className="flex items-center gap-1 bg-white px-2 py-1 rounded-full border border-slate-200">
-                            <span className="text-[10.5px] text-slate-500 mr-0.5">สี:</span>
+                            <span className="text-[11px] text-slate-500 mr-0.5">สี:</span>
                             {(Object.keys(UPDATE_STATUS_COLORS) as UpdateStatusColorKey[]).map((ck) => {
                               const cMeta = UPDATE_STATUS_COLORS[ck];
                               const active = parsedUpd.color === ck;

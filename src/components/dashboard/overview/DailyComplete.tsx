@@ -155,7 +155,7 @@ export function DailyCompletePanel({
                 <ChevronLeft className="w-3.5 h-3.5" />
               </button>
               <span className="min-w-[120px] text-center font-semibold text-slate-700">
-                {fmtMonthFull(month)} <span className="text-slate-400 font-normal num">({fmtNum(monthTotal)})</span>
+                {fmtMonthFull(month)} <span className="text-slate-500 font-normal num">({fmtNum(monthTotal)})</span>
               </span>
               <button
                 type="button"
@@ -207,10 +207,10 @@ export function DailyCompletePanel({
                       <span className="flex items-center gap-1.5 whitespace-nowrap text-slate-700">
                         {fmtDayShort(day)}
                         {day === today && (
-                          <span className="text-[10px] font-semibold px-1.5 py-px rounded bg-emerald-100 text-emerald-800">วันนี้</span>
+                          <span className="text-[11px] font-semibold px-1.5 py-px rounded bg-emerald-100 text-emerald-800">วันนี้</span>
                         )}
                         {allEstimated && (
-                          <span className="text-slate-400" title="วันที่ประมาณจากวันเคลียร์ (ไม่มี log)">≈</span>
+                          <span className="text-slate-500" title="วันที่ประมาณจากวันเคลียร์ (ไม่มี log)">≈</span>
                         )}
                       </span>
                       <span className="font-bold num text-[#1c1917]">{fmtNum(stat.total)}</span>
@@ -230,7 +230,7 @@ export function DailyCompletePanel({
               })}
             </ul>
           )}
-          <div className="px-4 py-2 border-t border-slate-100 text-[11px] text-slate-400">
+          <div className="px-4 py-2 border-t border-slate-100 text-[11px] text-slate-500">
             ≈ = วันที่ประมาณจากวันเคลียร์ (ไม่มี log) · คลิกแถวเพื่อกรองตารางเฉพาะงานที่ปิดวันนั้น
           </div>
         </>

@@ -4,6 +4,7 @@
  * - คำนวณสิ่งที่เปลี่ยน (วันที่ / ใบขน / สถานะ / ข้อมูลทั่วไป) และข้อความ note ให้ผู้ใช้ตรวจ
  * ฟังก์ชันล้วน (ไม่มี state) จึงทดสอบได้โดยไม่ต้อง render component
  */
+import { isExportNo } from "@/domain/jobs/job-code";
 import type { JobRecord } from "@/types/dashboard";
 import { AMBIGUOUS_NOTE, TEMPORARY_JOB_NOTE, isTemporaryJob, resolveByKeys, type JobIndex } from "@/domain/jobs/job-match";
 import { customsRank } from "@/domain/jobs/job-merge";
@@ -35,7 +36,7 @@ export function toStagingRecord(r: any, idx: number, ctx: StagingBuildContext): 
     ? r.fileType === "customs"
     : Boolean(r.declarationNo || r.customsStatus || isCustomsDetected);
 
-  const isExportJob = /^(SH)?(SE|AE)/i.test(effectiveKey);
+  const isExportJob = isExportNo(effectiveKey);
   const opDate = isExportJob
     ? r.etd || r.submitDate || r.eta || ""
     : r.eta || r.submitDate || r.etd || "";

@@ -5,6 +5,7 @@
  * 2) ไม่มี log → ประมาณจากวันเคลียร์ (clearDate)
  * 3) ไม่มีวันเคลียร์ → ETD (ส่งออก) / ETA (นำเข้า) / วันเปิดงาน
  */
+import { jobTypeCode } from "@/domain/jobs/job-code";
 import type { JobRecord } from "@/types/dashboard";
 import { FREIGHT_ROW_PREFIX } from "@/domain/freight";
 import { classifyJob, type JobStage } from "@/domain/jobs/job-status";
@@ -27,9 +28,11 @@ export interface CompletedInfo {
 
 const iso = (d?: string | null) => (d && /^\d{4}-\d{2}-\d{2}/.test(d) ? d.slice(0, 10) : "");
 
-/** งาน Shipment (SEA/AIR) — ไม่รวม Transport และ Freight */
+/** งาน Shipment (SEA/AIR และงานรถ TI/TE) — ไม่รวมแถว Transport ที่เป็นสำเนาเที่ยวรถ และ Freight */
 export const isShipmentJob = (j: JobRecord) =>
-  j.service !== "Transport" && j.service !== "Freight" && !(j.id || "").startsWith(FREIGHT_ROW_PREFIX);
+  (j.service !== "Transport" || jobTypeCode(j.jobNo).startsWith("T")) &&
+  j.service !== "Freight" &&
+  !(j.id || "").startsWith(FREIGHT_ROW_PREFIX);
 
 const CLOSED: readonly JobStage[] = ["Waiting", "Completed"];
 

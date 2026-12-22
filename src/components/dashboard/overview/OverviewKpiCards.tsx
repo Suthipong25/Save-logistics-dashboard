@@ -17,7 +17,7 @@ export interface SegmentStats {
 const SEGMENTS = [
   { key: "shipment", label: "Shipment", color: "#9a3412" },
   { key: "transport", label: "Transport", color: "#d97706" },
-  { key: "freight", label: "Freight", color: "#c07d53" },
+  { key: "freight", label: "Freight", color: "#9c6644" },
 ] as const;
 
 export type SegmentKey = (typeof SEGMENTS)[number]["key"];
@@ -97,7 +97,7 @@ export function OverviewKpiCards({ stats, onNavigateJobs, segmentKeys, extra }: 
             render={(x) => (
               <>
                 {fmtNum(x.total)}
-                <span className="ml-1 font-normal text-slate-400">({pct(x.total, stats.total).toFixed(0)}%)</span>
+                <span className="ml-1 font-normal text-slate-500">({pct(x.total, stats.total).toFixed(0)}%)</span>
               </>
             )}
           />
@@ -140,7 +140,7 @@ export function OverviewKpiCards({ stats, onNavigateJobs, segmentKeys, extra }: 
             render={(x) => (
               <>
                 <span className="text-emerald-700">{fmtNum(x.completed)}</span>
-                <span className="ml-1 font-normal text-slate-400">/ {fmtNum(x.total)}</span>
+                <span className="ml-1 font-normal text-slate-500">/ {fmtNum(x.total)}</span>
               </>
             )}
           />
@@ -183,7 +183,7 @@ export function OverviewKpiCards({ stats, onNavigateJobs, segmentKeys, extra }: 
             render={(x) => (
               <>
                 {fmtNum(x.open)}
-                <span className="ml-1 font-normal text-slate-400">
+                <span className="ml-1 font-normal text-slate-500">
                   {[x.booking && `B ${x.booking}`, x.control && `C ${x.control}`, x.waiting && `W ${x.waiting}`]
                     .filter(Boolean)
                     .join(" · ")}

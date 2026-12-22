@@ -1,5 +1,6 @@
 "use client";
 
+import { serviceFromJobNo } from "@/domain/jobs/job-code";
 import React, { useMemo, useState } from "react";
 import { FinanceRecord, JobRecord } from "@/types/dashboard";
 import { fmtNum, fmtMonth, MONTHS, SERVICES } from "@/lib/dashboard-helpers";
@@ -25,13 +26,6 @@ interface FinanceRow {
 const PAGE_SIZE = 50;
 type SortKey = "revenue" | "cost" | "netProfit";
 const hasAmount = (r: { revenue: number; cost: number }) => r.revenue !== 0 || r.cost !== 0;
-
-/** ใช้เมื่อเลขงานไม่พบในทะเบียนงาน (TE/TI ระบุประเภทจากเลขงานไม่ได้) */
-function serviceFromJobNo(jobNo: string): string {
-  const code = jobNo.match(/^(?:CB|SH)?(SE|SI|AE|AI)\d/i)?.[1].toUpperCase();
-  const map: Record<string, string> = { SE: "SEA Export", SI: "SEA Import", AE: "AIR Export", AI: "AIR Import" };
-  return code ? map[code] : "ไม่ระบุประเภท";
-}
 
 export default function FinanceView({ jobs, finance, onSelectJobNo }: FinanceViewProps) {
   const [query, setQuery] = useState("");
@@ -68,7 +62,7 @@ export default function FinanceView({ jobs, finance, onSelectJobNo }: FinanceVie
       .map((r) => ({
         jobNo: r.jobNo,
         customer: r.customer,
-        service: serviceByJob.get(r.jobNo) || serviceFromJobNo(r.jobNo),
+        service: serviceByJob.get(r.jobNo) || serviceFromJobNo(r.jobNo) || "ไม่ระบุประเภท",
         month: r.month ?? "",
         revenue: r.revenue,
         cost: r.cost,

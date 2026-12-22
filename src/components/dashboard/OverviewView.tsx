@@ -19,6 +19,7 @@
  * ============================================================================
  */
 
+import { isExportNo, isImportNo } from "@/domain/jobs/job-code";
 import React, { useMemo } from "react";
 import { Calendar } from "lucide-react";
 import { JobRecord, TransportRecord } from "@/types/dashboard";
@@ -164,7 +165,7 @@ export default function OverviewView({
       { key: "AIR Import", name: "AIR Import", code: "AIR-IMP", color: "#0d7a5f", isTransport: false },
       { key: "AIR Export", name: "AIR Export", code: "AIR-EXP", color: "#5288b6", isTransport: false },
       { key: "Transport",  name: "Transport",  code: "TRN",     color: "#d97706", isTransport: true },
-      { key: "Freight",    name: "Freight",    code: "FRT",     color: "#c07d53", isTransport: false },
+      { key: "Freight",    name: "Freight",    code: "FRT",     color: "#9c6644", isTransport: false },
     ];
 
     const matrixRows = matrixDefs.map((def) => {
@@ -331,8 +332,8 @@ export default function OverviewView({
   const jobDayKey = (j: JobRecord) => {
     const s = (j.service || "").toLowerCase();
     const jn = (j.jobNo || "").toUpperCase();
-    const isExp = s.includes("export") || /^(SH)?(SE|AE)/.test(jn);
-    const isImp = s.includes("import") || /^(SH)?(SI|AI)/.test(jn);
+    const isExp = s.includes("export") || isExportNo(jn);
+    const isImp = s.includes("import") || isImportNo(jn);
     const d = isExp
       ? j.etd || j.eta || j.jobDate
       : isImp
@@ -457,7 +458,7 @@ export default function OverviewView({
           <span>
             แสดงผล: <strong>{monthFilter === "all" ? `ทั้งปี ${activeYear}` : fmtMonth(monthFilter)}</strong>
           </span>
-          <span className="text-slate-300">•</span>
+          <span className="text-slate-400">•</span>
           <span>
             รวม <strong>{fmtNum(stats.total)}</strong> งาน
           </span>

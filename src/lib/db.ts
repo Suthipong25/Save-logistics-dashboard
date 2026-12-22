@@ -1,3 +1,4 @@
+import { correctStoredJob } from "@/domain/jobs/job-code";
 import { Pool, PoolClient } from "pg";
 import { FinanceRecord, JobRecord, TransportRecord } from "@/types/dashboard";
 import type { FreightDataset, FreightRecord } from "@/lib/freight-parser";
@@ -127,7 +128,7 @@ const JOB_SELECT_SQL = `
 
 function mapPostgresJobRow(row: any): JobRecord {
   return {
-    ...row,
+    ...correctStoredJob(row),
     customsStatus: ["0109", "0209", "0309", "0409"].includes(String(row.updateStatus || ""))
       ? String(row.updateStatus)
       : row.cleared || row.status === "Completed"
@@ -195,7 +196,11 @@ export async function fetchTransportFromPostgres(): Promise<TransportRecord[] | 
         NULLIF(delivery_request_date, '') AS "deliveryRequestDate",
         NULLIF(delivery_actual_date, '') AS "deliveryActualDate",
         NULLIF(invoice_no, '') AS "invoiceNo",
-        NULLIF(erp_status, '') AS "erpStatus"
+        NULLIF(erp_status, '') AS "erpStatus",
+        NULLIF(pickup_time, '') AS "pickupTime",
+        NULLIF(delivery_time, '') AS "deliveryTime",
+        NULLIF(return_date, '') AS "returnDate",
+        NULLIF(return_time, '') AS "returnTime"
       FROM public.transport_trips
       ORDER BY trip_no ASC;
     `);
@@ -533,11 +538,12 @@ export async function upsertJobsToPostgres(
 const TRANSPORT_COLS = [
   "trip_no", "job_no", "customer", "driver", "truck_type", "deliver_date", "status", "pod",
   "driver_name", "transporter", "plate_no", "pickup_location", "pickup_date", "delivery_location", "return_depot",
-  "join_no", "delivery_by", "delivery_request_date", "delivery_actual_date", "invoice_no", "erp_status"
+  "join_no", "delivery_by", "delivery_request_date", "delivery_actual_date", "invoice_no", "erp_status",
+  "pickup_time", "delivery_time", "return_date", "return_time"
 ];
 
 /** ตรวจคอลัมน์ Transport Performance แบบ read-only ก่อน (หลีกเลี่ยง ALTER TABLE ACCESS EXCLUSIVE lock ทุก cold start) */
-const EXTRA_TRANSPORT_COLS = ["join_no", "delivery_by", "delivery_request_date", "delivery_actual_date", "invoice_no", "erp_status"];
+const EXTRA_TRANSPORT_COLS = ["join_no", "delivery_by", "delivery_request_date", "delivery_actual_date", "invoice_no", "erp_status", "pickup_time", "delivery_time", "return_date", "return_time"];
 const transportSchemaReady = new WeakMap<Pool, Promise<void>>();
 function ensureTransportColumns(poolInstance: Pool): Promise<void> {
   let ready = transportSchemaReady.get(poolInstance);
@@ -557,7 +563,11 @@ function ensureTransportColumns(poolInstance: Pool): Promise<void> {
             ADD COLUMN IF NOT EXISTS delivery_request_date TEXT,
             ADD COLUMN IF NOT EXISTS delivery_actual_date TEXT,
             ADD COLUMN IF NOT EXISTS invoice_no TEXT,
-            ADD COLUMN IF NOT EXISTS erp_status TEXT;
+            ADD COLUMN IF NOT EXISTS erp_status TEXT,
+            ADD COLUMN IF NOT EXISTS pickup_time TEXT,
+            ADD COLUMN IF NOT EXISTS delivery_time TEXT,
+            ADD COLUMN IF NOT EXISTS return_date TEXT,
+            ADD COLUMN IF NOT EXISTS return_time TEXT;
         `);
       })
       .catch((err) => {
@@ -617,7 +627,11 @@ async function executeTransportUpsertOnPool(poolInstance: Pool, trips: any[], ch
           t.deliveryRequestDate || null,
           t.deliveryActualDate || null,
           t.invoiceNo || "",
-          t.erpStatus || ""
+          t.erpStatus || "",
+          t.pickupTime || "",
+          t.deliveryTime || "",
+          t.returnDate || null,
+          t.returnTime || ""
         ];
 
         for (const v of rowVals) {

@@ -378,14 +378,14 @@ function CompanyPanel({
           <div className="grid grid-cols-12 gap-1 items-end h-[90px]">
             {company.byMonth.map((v, i) => (
               <div key={i} className="flex flex-col items-center justify-end h-full gap-0.5">
-                <span className="text-[10px] font-bold num text-[#1c1917]">{v || ""}</span>
+                <span className="text-[11px] font-bold num text-[#1c1917]">{v || ""}</span>
                 <span
                   className={`w-full rounded-t ${month === i ? "bg-[#c2410c]" : "bg-[#ea580c]"} ${
                     month !== null && month !== i ? "opacity-30" : ""
                   }`}
                   style={{ height: `${v ? Math.max(3, (v / max) * 56) : 1}px` }}
                 />
-                <span className="text-[9.5px] text-[#57534e]">{MONTHS[i]}</span>
+                <span className="text-[11px] text-[#57534e]">{MONTHS[i]}</span>
               </div>
             ))}
           </div>
@@ -419,7 +419,7 @@ function CompanyPanel({
                   </span>
                   <span className="text-right">
                     <span className="block text-[11.5px] text-[#44403c] whitespace-nowrap">{fmtDate(jobSortDate(j))}</span>
-                    <span className={`inline-block mt-0.5 px-2 py-px rounded-full border text-[10.5px] font-semibold ${st.badge}`}>
+                    <span className={`inline-block mt-0.5 px-2 py-px rounded-full border text-[11px] font-semibold ${st.badge}`}>
                       {st.label}
                     </span>
                   </span>

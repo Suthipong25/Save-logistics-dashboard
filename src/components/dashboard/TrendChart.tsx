@@ -152,6 +152,8 @@ export default function TrendChart({
 
   // Hover point/column index
   const [hoverIndex, setHoverIndex] = useState<number | null>(null);
+  // แท่งรายวันที่รับ Tab (roving tabindex: Tab เข้ากราฟครั้งเดียว แล้วใช้ลูกศรเลื่อนวัน)
+  const [dayCursor, setDayCursor] = useState(0);
 
   // ชุดข้อมูลที่กำลังเรนเดอร์ในกราฟ
   const currentData = viewMode === "months" ? monthsData : dailyData;
@@ -368,7 +370,7 @@ export default function TrendChart({
         <svg
           viewBox={`0 0 ${W} ${H}`}
           className={`w-full h-auto overflow-visible ${compact ? "" : "min-h-[380px] max-h-[520px]"}`}
-          role="img"
+          role="group"
           aria-label={
             useBars
               ? `แผนภูมิแท่งแสดงปริมาณงาน${title ? ` ${title}` : ""} ${viewMode === "daily" ? `รายวัน เดือน ${selectedMonthLabel}` : "รายเดือน"}`
@@ -497,11 +499,24 @@ export default function TrendChart({
                   <g
                     key={`bar-col-${d.key || i}`}
                     className="cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#9a3412]"
-                    tabIndex={viewMode === "months" ? 0 : undefined}
-                    role={viewMode === "months" ? "button" : undefined}
-                    aria-label={viewMode === "months" ? `ดูรายละเอียดรายวันของ ${d.label || d.key}` : undefined}
+                    data-bar
+                    tabIndex={viewMode === "months" || i === Math.min(dayCursor, currentData.length - 1) ? 0 : -1}
+                    role={viewMode === "months" ? "button" : "img"}
+                    aria-label={
+                      viewMode === "months"
+                        ? `ดูรายละเอียดรายวันของ ${d.label || d.key}`
+                        : [
+                            `${d.fullLabel || d.label}: ${fmtNum(dayTotal)} งาน`,
+                            ...SERIES_LIST.filter((s) => visibleSeries[s.key] && (d[s.key] as number) > 0).map(
+                              (s) => `${s.label} ${fmtNum(d[s.key] as number)}`
+                            ),
+                          ].join(", ")
+                    }
                     onMouseEnter={() => setHoverIndex(i)}
-                    onFocus={() => setHoverIndex(i)}
+                    onFocus={() => {
+                      setHoverIndex(i);
+                      if (viewMode === "daily") setDayCursor(i);
+                    }}
                     onBlur={() => setHoverIndex(null)}
                     onClick={() => {
                       // รายเดือน: คลิกแท่งเพื่อเจาะดูรายวันของเดือนนั้น
@@ -512,6 +527,11 @@ export default function TrendChart({
                         e.preventDefault();
                         onSelectMonth(d.key);
                       }
+                      if (viewMode !== "daily") return;
+                      const next = { ArrowLeft: i - 1, ArrowRight: i + 1, Home: 0, End: currentData.length - 1 }[e.key];
+                      if (next === undefined) return;
+                      e.preventDefault();
+                      e.currentTarget.parentElement?.querySelectorAll<SVGGElement>("[data-bar]")[next]?.focus();
                     }}
                   >
                     {/* Hover Column Background Pillar */}
@@ -561,7 +581,7 @@ export default function TrendChart({
                         x={cx}
                         y={currentY - 5}
                         textAnchor="middle"
-                        fontSize={isHovered ? "11" : "10"}
+                        fontSize={isHovered ? "12" : "11"}
                         fontWeight="700"
                         fontFamily="IBM Plex Mono, monospace"
                         fill="#1c1917"
@@ -576,7 +596,7 @@ export default function TrendChart({
                       x={cx}
                       y={H - pad.b + 18}
                       textAnchor="middle"
-                      fontSize={isHovered ? "11" : "9.5"}
+                      fontSize={isHovered ? "12" : "11"}
                       fontWeight={isHovered ? "700" : (i % 2 === 0 ? "600" : "500")}
                       fontFamily="IBM Plex Mono, monospace"
                       fill={isHovered ? "#ea580c" : (i % 2 === 0 ? "#1e293b" : "#64748b")}
@@ -728,7 +748,7 @@ export default function TrendChart({
                           x={cx}
                           y={cy - 12}
                           textAnchor="middle"
-                          fontSize={isHovered ? "12" : "10.5"}
+                          fontSize={isHovered ? "12" : "11"}
                           fontWeight="800"
                           fontFamily="IBM Plex Mono, monospace"
                           fill="#1c1917"
@@ -757,7 +777,7 @@ export default function TrendChart({
                             x={cx}
                             y={cy + s.labelOffsetY}
                             textAnchor="middle"
-                            fontSize={isHovered ? "11.5" : "10"}
+                            fontSize={isHovered ? "12" : "11"}
                             fontWeight="700"
                             fontFamily="IBM Plex Mono, monospace"
                             fill={s.color}
@@ -794,7 +814,7 @@ export default function TrendChart({
             <div className="font-bold text-[13.5px] border-b border-white/15 pb-1.5 flex items-center justify-between text-[#fed7aa]">
               <span>{hoveredPoint.fullLabel}</span>
               {viewMode === "months" && (
-                <span className="text-[10px] text-white/60 font-normal">คลิกเพื่อดูแผนภูมิแท่ง</span>
+                <span className="text-[11px] text-white/60 font-normal">คลิกเพื่อดูแผนภูมิแท่ง</span>
               )}
             </div>
             <div className="mt-2.5 space-y-1.5 tabular-nums">
@@ -860,7 +880,7 @@ export default function TrendChart({
 
         <div className="text-[12px] text-[#64748b] flex items-center gap-1.5 font-normal">
           <Info className="w-3.5 h-3.5 text-[#57534e] shrink-0" />
-          <span>{viewMode === "daily" ? "คลิกป้ายกำกับเพื่อเปิด/ปิดประเภทงาน หรือชี้แท่งกราฟเพื่อดูรายละเอียด" : "คลิกจุดบนกราฟเพื่อเจาะลึกเป็นแผนภูมิแท่งรายวัน"}</span>
+          <span>{viewMode === "daily" ? "คลิกป้ายกำกับเพื่อเปิด/ปิดประเภทงาน หรือชี้แท่งกราฟ (คีย์บอร์ด: ลูกศรซ้าย/ขวา) เพื่อดูรายละเอียด" : "คลิกจุดบนกราฟเพื่อเจาะลึกเป็นแผนภูมิแท่งรายวัน"}</span>
         </div>
       </div>
       )}

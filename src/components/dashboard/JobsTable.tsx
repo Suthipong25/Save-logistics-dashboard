@@ -18,6 +18,7 @@
  * ============================================================================
  */
 
+import { isImportNo, jobTypeCode } from "@/domain/jobs/job-code";
 import React, { useState, useMemo, useEffect } from "react";
 import { JobRecord } from "@/types/dashboard";
 import {
@@ -58,6 +59,8 @@ const PREFIX_ORDER: Record<string, number> = {
   SHAE: 4,
   AE: 4,
   SHT: 5,
+  TI: 5,
+  TE: 5,
   TS: 5,
 };
 
@@ -72,7 +75,7 @@ function parseJobNo(jobNo: string | undefined) {
   }
   const prefix = m[1];
   return {
-    prefixRank: PREFIX_ORDER[prefix] ?? 90,
+    prefixRank: PREFIX_ORDER[prefix] ?? PREFIX_ORDER[prefix.replace(/^CB/, "")] ?? 90,
     prefix,
     year: parseInt(m[2], 10),
     month: parseInt(m[3], 10),
@@ -269,7 +272,7 @@ export default function JobsTable({
   // งาน Import (SEA/AIR Import, เลขงาน SI/AI) — ไม่รวมแถว Transport
   const isImportJob = (j: JobRecord) =>
     !isExportJob(j) && j.service !== "Transport" &&
-    ((j.service || "").includes("Import") || /^(SH)?(SI|AI)/i.test(j.jobNo || ""));
+    ((j.service || "").includes("Import") || isImportNo(j.jobNo));
 
   const clearAllFilters = () => {
     setQ("");
@@ -654,7 +657,7 @@ export default function JobsTable({
         <span>
           แสดงผล: <strong>{activeMonthLabel}</strong>
         </span>
-        <span className="text-slate-300">•</span>
+        <span className="text-slate-400">•</span>
         <span>
           รวม <strong>{fmtNum(activeMonthTotal)}</strong> งาน
         </span>
@@ -752,7 +755,7 @@ export default function JobsTable({
         >
           <div className="p-2 border-b border-slate-100 bg-slate-50/70 space-y-1.5">
             <div className="relative">
-              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+              <Search className="w-3.5 h-3.5 text-slate-500 absolute left-2.5 top-1/2 -translate-y-1/2" />
               <input
                 type="search"
                 value={customerSearch}
@@ -771,7 +774,7 @@ export default function JobsTable({
                   <button
                     type="button"
                     onClick={selectAllVisibleCustomers}
-                    className="text-[#0284c7] hover:underline font-semibold cursor-pointer rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0284c7]"
+                    className="text-[#0369a1] hover:underline font-semibold cursor-pointer rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0284c7]"
                   >
                     {customerSearch.trim()
                       ? `เลือกทั้งหมด (${filteredCustomerOptions.length})`
@@ -824,7 +827,7 @@ export default function JobsTable({
                         {c.name}
                       </span>
                     </div>
-                    <span className="font-mono text-[11px] text-slate-400 tabular-nums shrink-0">
+                    <span className="font-mono text-[11px] text-slate-500 tabular-nums shrink-0">
                       {c.count}
                     </span>
                   </button>
@@ -901,7 +904,7 @@ export default function JobsTable({
                     setSelectedCs(csOptions.map((o) => o.key));
                     setPageNum(1);
                   }}
-                  className="text-[#0284c7] hover:underline font-semibold cursor-pointer rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0284c7]"
+                  className="text-[#0369a1] hover:underline font-semibold cursor-pointer rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0284c7]"
                 >
                   เลือกทั้งหมด
                 </button>
@@ -1088,7 +1091,7 @@ export default function JobsTable({
         <table className="w-full text-left border-collapse min-w-[980px]">
           <thead>
             <tr className="bg-[#f4f2ee] border-b border-slate-200 text-[12px] font-bold text-slate-700 whitespace-nowrap">
-              <th className="py-3.5 pl-4 pr-1 w-10 text-right text-slate-400">#</th>
+              <th className="py-3.5 pl-4 pr-1 w-10 text-right text-slate-600">#</th>
               <th className="py-3.5 px-4">
                 <ColumnFilter
                   label="Job No"
@@ -1201,7 +1204,7 @@ export default function JobsTable({
                     title="เรียงตามวันกำหนด (Export = ETD, Import = ETA)"
                     aria-label="เรียงตามวันกำหนด ETD/ETA"
                     className={`w-5 h-5 rounded grid place-items-center text-[11px] cursor-pointer ${
-                      sortCol === "etd" ? "bg-[#9a3412] text-white" : "text-slate-400 hover:bg-slate-200"
+                      sortCol === "etd" ? "bg-[#9a3412] text-white" : "text-slate-600 hover:bg-slate-200"
                     }`}
                   >
                     {sortCol === "etd" ? (jobSortDir === "asc" ? "↑" : "↓") : "↕"}
@@ -1243,7 +1246,10 @@ export default function JobsTable({
               return filteredJobs
                 .slice((safePage - 1) * pageSize, safePage * pageSize)
                 .map((j, i) => {
-                  const sm = serviceMeta(j.service);
+                  const meta = serviceMeta(j.service);
+                  // งานรถแยกป้ายขาเข้า/ขาออกตามเลขงาน (TI/TE)
+                  const truck = jobTypeCode(j.jobNo);
+                  const sm = truck.startsWith("T") ? { ...meta, code: truck === "TE" ? "TRK-EXP" : "TRK-IMP" } : meta;
                   const st = statusMeta(j);
                   const rawTrader = getJobTraderName(j);
                   const mainTrader = rawTrader || "—";
@@ -1273,12 +1279,12 @@ export default function JobsTable({
                           : "hover:bg-slate-50/90"
                       }`}
                     >
-                      <td className="py-3 pl-4 pr-1 w-10 text-right text-[12px] text-slate-400 tabular-nums select-none">{(safePage - 1) * pageSize + i + 1}</td>
+                      <td className="py-3 pl-4 pr-1 w-10 text-right text-[12px] text-slate-500 tabular-nums select-none">{(safePage - 1) * pageSize + i + 1}</td>
                       {/* Job No & Join No */}
                       <td className="py-3 px-4 font-mono font-bold text-[#9a3412] whitespace-nowrap">
                         <div>{j.jobNo}</div>
                         {j.joinNo && (
-                          <div className="text-[10.5px] font-normal text-slate-400 font-mono">
+                          <div className="text-[11px] font-normal text-slate-500 font-mono">
                             Join: {j.joinNo}
                           </div>
                         )}
@@ -1303,8 +1309,8 @@ export default function JobsTable({
                             title={`คลิกเพื่อเลือก/ยกเลิกการกรอง: ${mainTrader}`}
                             className={`font-semibold truncate block text-left transition-colors cursor-pointer w-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9a3412] rounded ${
                               selectedCustomers.includes(mainTrader)
-                                ? "text-[#0284c7] underline decoration-[#0284c7] decoration-2"
-                                : "text-slate-900 hover:text-[#0284c7] hover:underline"
+                                ? "text-[#0369a1] underline decoration-[#0284c7] decoration-2"
+                                : "text-slate-900 hover:text-[#0369a1] hover:underline"
                             }`}
                           >
                             {mainTrader}
@@ -1337,12 +1343,12 @@ export default function JobsTable({
                             {j.mbl || j.bl || j.hbl}
                           </div>
                           {j.hbl && (j.mbl || j.bl) && j.hbl !== (j.mbl || j.bl) && (
-                            <div className="text-[10.5px] text-[#57534e] font-mono">
+                            <div className="text-[11px] text-[#57534e] font-mono">
                               HBL: {j.hbl}
                             </div>
                           )}
                           {j.declarationNo && (
-                            <div className="text-[10px] text-[#0d7a5f] font-mono">
+                            <div className="text-[11px] text-[#0d7a5f] font-mono">
                               ใบขน: {j.declarationNo}
                             </div>
                           )}
@@ -1352,13 +1358,13 @@ export default function JobsTable({
                           {j.declarationNo}
                         </div>
                       ) : (
-                        <span className="text-slate-300 font-mono">—</span>
+                        <span className="text-slate-400 font-mono">—</span>
                       )}
                     </td>
 
                     {/* Invoice No */}
                     <td className="py-3 px-3 font-mono text-xs text-[#1c1917] max-w-[150px] truncate">
-                      {j.invoiceNo || <span className="text-slate-300 font-mono">—</span>}
+                      {j.invoiceNo || <span className="text-slate-400 font-mono">—</span>}
                     </td>
 
                     {/* ETD & ETA */}
@@ -1367,7 +1373,7 @@ export default function JobsTable({
                       {(() => {
                         const exp = isExportJob(j);
                         const main = "font-semibold text-[#1c1917]";
-                        const sub = "text-[11px] text-[#5288b6] font-mono";
+                        const sub = "text-[11px] text-[#3d719d] font-mono";
                         return (
                           <>
                             <div className={exp ? main : sub}>ETD: {fmtDate(j.etd)}</div>
@@ -1383,9 +1389,9 @@ export default function JobsTable({
                     <td className="py-3 px-3 whitespace-nowrap text-[12.5px]">
                       {(() => {
                         const info = completedMap.get(String(j.id || ""));
-                        if (!info) return <span className="text-slate-300">—</span>;
+                        if (!info) return <span className="text-slate-400">—</span>;
                         return info.estimated ? (
-                          <span className="text-slate-400" title="ประมาณจากวันเคลียร์ (ไม่มี log)">≈ {fmtDate(info.date)}</span>
+                          <span className="text-slate-500" title="ประมาณจากวันเคลียร์ (ไม่มี log)">≈ {fmtDate(info.date)}</span>
                         ) : (
                           <span className="font-semibold text-emerald-800">{fmtDate(info.date)}</span>
                         );
@@ -1406,12 +1412,12 @@ export default function JobsTable({
                         </div>
                       )}
                       {(j.vessel || j.flightNo) && (
-                        <div className="text-[10.5px] text-[#57534e] truncate font-normal" title={j.vessel || j.flightNo}>
+                        <div className="text-[11px] text-[#57534e] truncate font-normal" title={j.vessel || j.flightNo}>
                           {j.vessel || j.flightNo} {j.flightTime ? `(${j.flightTime})` : ""}
                         </div>
                       )}
                       {(j.pol || j.pod) && (
-                        <div className="text-[10px] text-[#8a3800] truncate font-medium mt-0.5" title={`${j.pol || ''} → ${j.pod || ''}`}>
+                        <div className="text-[11px] text-[#8a3800] truncate font-medium mt-0.5" title={`${j.pol || ''} → ${j.pod || ''}`}>
                           {j.pol ? j.pol.split(',')[0].trim() : ''}{j.pol && j.pod ? ' → ' : ''}{j.pod ? j.pod.split(',')[0].trim() : ''}
                         </div>
                       )}
@@ -1421,7 +1427,7 @@ export default function JobsTable({
                     <td className="py-3 px-3 font-mono text-xs font-semibold text-[#9a3412] whitespace-nowrap">
                       {(() => {
                         const csVal = normalizeCsName(j.csName);
-                        if (!csVal) return <span className="text-slate-300">—</span>;
+                        if (!csVal) return <span className="text-slate-400">—</span>;
                         const isCsSelected = selectedCs.includes(csVal);
                         return (
                           <button
@@ -1433,8 +1439,8 @@ export default function JobsTable({
                             title={`คลิกเพื่อเลือก/ยกเลิกการกรอง: ${csVal}`}
                             className={`text-left cursor-pointer rounded px-1 -mx-1 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9a3412] ${
                               isCsSelected
-                                ? "text-[#0284c7] underline decoration-[#0284c7] decoration-2"
-                                : "hover:text-[#0284c7] hover:underline"
+                                ? "text-[#0369a1] underline decoration-[#0284c7] decoration-2"
+                                : "hover:text-[#0369a1] hover:underline"
                             }`}
                           >
                             {csVal}

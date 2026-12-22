@@ -437,16 +437,16 @@ export default function MonthlyMoneyChart({ finance, jobs, year, month, onSelect
                             {MONTHS[i]}
                           </span>
                           {showJobs && (
-                            <span className="mt-1 text-[10.5px] num font-bold text-[#1e40af]">
+                            <span className="mt-1 text-[11px] num font-bold text-[#1e40af]">
                               {fmtNum(m.jobs)} งาน
                             </span>
                           )}
-                          <span className={`${showJobs ? "mt-0.5" : "mt-1"} text-[10.5px] num font-medium text-[#ea580c]`}>
+                          <span className={`${showJobs ? "mt-0.5" : "mt-1"} text-[11px] num font-medium text-[#ea580c]`}>
                             R {short(m.revenue)}
                           </span>
-                          <span className="text-[10.5px] num text-[#78716c]">C {short(m.cost)}</span>
+                          <span className="text-[11px] num text-[#78716c]">C {short(m.cost)}</span>
                           <span
-                            className="text-[10.5px] font-bold num"
+                            className="text-[11px] font-bold num"
                             style={{ color: loss ? COLOR.loss : COLOR.profit }}
                           >
                             P {short(m.profit)}
@@ -491,7 +491,7 @@ function Axis({ title, ticks, y, height, tone = "neutral" }: AxisProps) {
       {ticks.map((t) => (
         <span
           key={t}
-          className={`absolute right-2 -translate-y-1/2 text-[10.5px] num ${
+          className={`absolute right-2 -translate-y-1/2 text-[11px] num ${
             t < 0 ? "text-[#c9252d] font-semibold" : toneClass
           }`}
           style={{ top: y(t) }}
